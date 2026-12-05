@@ -114,6 +114,7 @@ interface Project {
   createdAt: string;              // ISO 8601
   updatedAt: string;
   northAngle: number;             // degrees clockwise from "up" on screen
+  defaultWallHeight: Mm;          // used for new walls
   backdrop?: Backdrop;
   base: Structure;                // the building as it stands today
   variants: Variant[];            // at least one; the first is created as "Current"
@@ -201,7 +202,7 @@ interface FurnitureItem {
 | Exterior wall thickness | 300 mm |
 | Load-bearing wall thickness | 200 mm |
 | Partition thickness | 100 mm |
-| Wall height | 2600 mm |
+| Wall height | 2600 mm (initial value of `defaultWallHeight`) |
 | Door | 900 × 2100 mm (presets 800, 900, 1000 mm) |
 | Window | 1200 × 1200 mm, sill 900 mm |
 
@@ -271,8 +272,13 @@ tool they can return to.
 3. **Trace the structure.**
    - *Wall tool:* click to place points of a wall chain. Double-click or Esc
      ends the chain. The wall kind, and with it the default thickness, is
-     chosen in the toolbar. A selected wall's kind, thickness, and height can
-     be changed in the properties panel.
+     chosen in the toolbar.
+   - *Wall properties:* the properties panel edits a selected wall's kind,
+     thickness, and height. With several walls selected, a change applies to
+     all of them. Openings likewise have editable width, height, and sill.
+   - *Wall height:* new walls get the project's default height, set in project
+     settings. **Apply to all walls** sets every wall in the project (base and
+     all variants) to that height in one undoable step.
    - *Rectangle tool:* drag to create four walls at once.
    - *Door and window tools:* click a wall to place an opening, drag to slide
      it along the wall.
@@ -341,6 +347,8 @@ The bottom bar always describes what the active tool expects next, for example
 | Keys | Action |
 |---|---|
 | Ctrl+Z / Ctrl+Y (Cmd on macOS) | Undo / redo |
+| Shift+click | Add to or remove from the selection |
+| Drag on empty canvas (select tool) | Box-select |
 | Delete, Backspace | Delete selection |
 | Esc | Cancel the current action, or end a wall chain |
 | R | Rotate the selected furniture by 90° |
@@ -482,7 +490,7 @@ Each milestone ends with a deployable app.
 
 | | Milestone | Contents | The client can |
 |---|---|---|---|
-| M1 | Trace | Project setup, CI, Vercel, CSP, i18n, upload, calibrate and straighten, Structure tab with wall, rectangle, door, and window tools, snapping, undo/redo, autosave, `.floorplan` files | Trace their building as it stands today |
+| M1 | Trace | Project setup, CI, Vercel, CSP, i18n, upload, calibrate and straighten, Structure tab with wall, rectangle, door, and window tools, snapping, selection and properties panel (including wall height), undo/redo, autosave, `.floorplan` files | Trace their building as it stands today |
 | M2 | Plan | Variants, demolish tool, rooms (fill and corners), apartments with live areas and summary | Lay out apartments and compare sizes |
 | M3 | Furnish and share | Furniture library, PNG and PDF export with legend, side-by-side compare | Furnish rooms and send plans out |
 
