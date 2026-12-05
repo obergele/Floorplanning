@@ -5,7 +5,7 @@ import { updateProjectSettings } from '../model/project'
 import { useEditor } from '../store/editorStore'
 import { canRedo, canUndo } from '../store/history'
 import { LanguageSwitch } from './LanguageSwitch'
-import { openProjectFile, saveProjectFile } from './projectActions'
+import { openProjectFile, saveProjectFile, type ProjectStorage } from './projectActions'
 
 function SaveStatusText() {
   const { t } = useTranslation()
@@ -14,7 +14,7 @@ function SaveStatusText() {
   return <span className="save-status">{text}</span>
 }
 
-export function TopBar() {
+export function TopBar({ repo, autosaver }: ProjectStorage) {
   const { t } = useTranslation()
   const project = useEditor((s) => s.history?.present)
   const undoable = useEditor((s) => (s.history ? canUndo(s.history) : false))
@@ -45,7 +45,7 @@ export function TopBar() {
   }
 
   const open = async (file: File) => {
-    const failure = await openProjectFile(file)
+    const failure = await openProjectFile(file, { repo, autosaver })
     if (failure) editor().showMessage({ key: `errors.${failure}`, tone: 'error' })
   }
 

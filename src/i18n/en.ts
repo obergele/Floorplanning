@@ -17,6 +17,7 @@ export const en = {
     confirmDelete: 'Delete “{{name}}” from this browser? This cannot be undone.',
     browserOnly: 'Saved in this browser only. Save a project file to keep a copy or share it.',
     updated: 'Edited {{date}}',
+    copySuffix: ' (copy)',
   },
   variants: { current: 'Current' },
   tabs: { label: 'Plan views', structure: 'Structure' },
@@ -69,6 +70,8 @@ export const en = {
     straightened: 'Scan straightened.',
     downscaled: 'The image was very large, so it was scaled down to {{width}} × {{height}} pixels.',
     noBackdrop: 'Upload a scan first.',
+    openedAsCopy:
+      'A different version of this project is saved in this browser, so the file was opened as a copy.',
   },
   errors: {
     zeroLengthWall: 'A wall needs two different points.',

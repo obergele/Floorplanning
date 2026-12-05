@@ -11,7 +11,11 @@ export function App() {
   const hasProject = useEditor((s) => s.history !== null)
   return (
     <ErrorBoundary fallback={<ErrorScreen repo={projectRepo} autosaver={autosaver} />}>
-      {hasProject ? <Editor /> : <StartScreen repo={projectRepo} autosaver={autosaver} />}
+      {hasProject ? (
+        <Editor repo={projectRepo} autosaver={autosaver} />
+      ) : (
+        <StartScreen repo={projectRepo} autosaver={autosaver} />
+      )}
     </ErrorBoundary>
   )
 }

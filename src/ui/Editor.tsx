@@ -7,6 +7,7 @@ import { createTool } from '../tools/createTool'
 import { CalibrateDialog } from './CalibrateDialog'
 import { createStoreToolContext } from './editorToolContext'
 import { HintBar } from './HintBar'
+import type { ProjectStorage } from './projectActions'
 import { PropertiesPanel } from './PropertiesPanel'
 import { SaveBanner } from './SaveBanner'
 import { Toolbar } from './Toolbar'
@@ -15,8 +16,8 @@ import { UploadDialog } from './UploadDialog'
 import { useObjectUrl } from './useObjectUrl'
 import { useProjectFileDrop } from './useProjectFileDrop'
 
-export function Editor() {
-  useProjectFileDrop((error) =>
+export function Editor({ repo, autosaver }: ProjectStorage) {
+  useProjectFileDrop({ repo, autosaver }, (error) =>
     useEditor.getState().showMessage({ key: `errors.${error}`, tone: 'error' }),
   )
   const project = useEditor(selectRenderedProject)
@@ -99,7 +100,7 @@ export function Editor() {
 
   return (
     <div className="editor">
-      <TopBar />
+      <TopBar repo={repo} autosaver={autosaver} />
       <SaveBanner />
       <div className="editor-body">
         <Toolbar />

@@ -22,7 +22,7 @@ export function StartScreen({ repo, autosaver }: StartScreenProps) {
   const [projects, setProjects] = useState<ProjectSummary[]>([])
   const [error, setError] = useState<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
-  useProjectFileDrop((failure) => setError(t(`errors.${failure}`)))
+  useProjectFileDrop({ repo, autosaver }, (failure) => setError(t(`errors.${failure}`)))
 
   const refresh = useCallback(() => {
     autosaver
@@ -69,7 +69,7 @@ export function StartScreen({ repo, autosaver }: StartScreenProps) {
   }
 
   const openFile = async (file: File) => {
-    const failure = await openProjectFile(file)
+    const failure = await openProjectFile(file, { repo, autosaver })
     if (failure) setError(t(`errors.${failure}`))
   }
 

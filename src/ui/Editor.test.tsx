@@ -4,6 +4,9 @@ import { makeProject } from '../model/testing'
 import { resetEditor, useEditor } from '../store/editorStore'
 import { Editor } from './Editor'
 
+/** No stored projects, nothing waiting to be saved. */
+const storage = { repo: { list: async () => [] }, autosaver: { flush: async () => {} } }
+
 const walls = () => useEditor.getState().history?.present.base.walls ?? []
 
 const pointer = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', x: number, y: number) =>
@@ -23,7 +26,7 @@ beforeEach(() => {
 
 describe('Editor', () => {
   it('switches tools from the toolbar and shows the tool hint', () => {
-    render(<Editor />)
+    render(<Editor {...storage} />)
     fireEvent.click(screen.getByRole('button', { name: 'Wall' }))
     expect(useEditor.getState().tool).toBe('wall')
     expect(screen.getByRole('button', { name: 'Wall' })).toHaveAttribute('aria-pressed', 'true')
@@ -31,7 +34,7 @@ describe('Editor', () => {
   })
 
   it('draws a wall on the canvas', () => {
-    render(<Editor />)
+    render(<Editor {...storage} />)
     fireEvent.click(screen.getByRole('button', { name: 'Wall' }))
     clickCanvas(100, 100)
     clickCanvas(3100, 100)
@@ -40,7 +43,7 @@ describe('Editor', () => {
   })
 
   it('places a wall of a typed length and undoes it with Ctrl+Z', () => {
-    render(<Editor />)
+    render(<Editor {...storage} />)
     fireEvent.click(screen.getByRole('button', { name: 'Wall' }))
     clickCanvas(0, 0)
     pointer('pointerMove', 500, 0)

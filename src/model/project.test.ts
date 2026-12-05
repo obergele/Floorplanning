@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { setBackdrop } from './backdrop'
 import { sequentialIds } from './ids'
-import { createProject, elementIds, updateProjectSettings } from './project'
+import { asCopy, createProject, elementIds, updateProjectSettings } from './project'
 import { makeOpening, makeProject, makeWall, TEST_NOW, unwrap } from './testing'
 import { SCHEMA_VERSION } from './types'
 
@@ -66,5 +67,43 @@ describe('elementIds', () => {
       openings: [makeOpening('o1', 'w1')],
     })
     expect([...elementIds(p)].sort()).toEqual(['o1', 'w1'])
+  })
+})
+
+describe('asCopy', () => {
+  const withScan = () =>
+    setBackdrop(makeProject({ walls: [makeWall('w1', [0, 0], [1000, 0])] }), {
+      imageId: 'img1',
+      widthPx: 2,
+      heightPx: 1,
+      source: { kind: 'image' },
+    })
+
+  it('gives the copy a new id, a new scan id, re-keyed images and a suffixed name', () => {
+    const original = withScan()
+    const scan = new Blob(['scan'])
+    const images = { img1: scan }
+    const snapshot = structuredClone(original)
+
+    const copy = asCopy(original, images, { newId: sequentialIds('new'), suffix: ' (copy)' })
+
+    expect(copy.project).toEqual({
+      ...snapshot,
+      id: 'new1',
+      name: 'Test plan (copy)',
+      backdrop: { ...snapshot.backdrop, imageId: 'new2' },
+    })
+    expect(Object.keys(copy.images)).toEqual(['new2'])
+    expect(copy.images.new2).toBe(scan)
+    // The original is untouched.
+    expect(original).toEqual(snapshot)
+    expect(images).toEqual({ img1: scan })
+  })
+
+  it('copies a project without a scan', () => {
+    const original = makeProject()
+    const copy = asCopy(original, {}, { newId: sequentialIds('new'), suffix: ' (kopio)' })
+    expect(copy.project).toEqual({ ...original, id: 'new1', name: 'Test plan (kopio)' })
+    expect(copy.images).toEqual({})
   })
 })

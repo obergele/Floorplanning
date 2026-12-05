@@ -20,6 +20,7 @@ export const fi: Messages = {
     browserOnly:
       'Tallennettu vain tähän selaimeen. Tallenna projektitiedosto, jos haluat säilyttää kopion tai jakaa sen.',
     updated: 'Muokattu {{date}}',
+    copySuffix: ' (kopio)',
   },
   variants: { current: 'Nykytila' },
   tabs: { label: 'Suunnitelman näkymät', structure: 'Rakenne' },
@@ -73,6 +74,8 @@ export const fi: Messages = {
     downscaled:
       'Kuva oli hyvin suuri, joten se pienennettiin kokoon {{width}} × {{height}} pikseliä.',
     noBackdrop: 'Lataa ensin skannaus.',
+    openedAsCopy:
+      'Tästä projektista on tähän selaimeen tallennettu eri versio, joten tiedosto avattiin kopiona.',
   },
   errors: {
     zeroLengthWall: 'Seinä tarvitsee kaksi eri pistettä.',

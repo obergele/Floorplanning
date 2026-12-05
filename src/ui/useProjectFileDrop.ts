@@ -1,13 +1,16 @@
 import { useEffect, useRef } from 'react'
 import { detectFileKind } from '../io/fileKind'
 import type { LoadError } from '../model/migrate'
-import { openProjectFile } from './projectActions'
+import { openProjectFile, type ProjectStorage } from './projectActions'
 
 /** Opens a .floorplan file dropped anywhere on the window. Other dropped files are ignored. */
-export function useProjectFileDrop(onError: (error: LoadError) => void): void {
-  const latestOnError = useRef(onError)
+export function useProjectFileDrop(
+  storage: ProjectStorage,
+  onError: (error: LoadError) => void,
+): void {
+  const latest = useRef({ storage, onError })
   useEffect(() => {
-    latestOnError.current = onError
+    latest.current = { storage, onError }
   })
 
   useEffect(() => {
@@ -20,8 +23,8 @@ export function useProjectFileDrop(onError: (error: LoadError) => void): void {
       // Always stop the browser from navigating away to the dropped file.
       e.preventDefault()
       if (detectFileKind(file) !== 'project') return
-      void openProjectFile(file).then((error) => {
-        if (error) latestOnError.current(error)
+      void openProjectFile(file, latest.current.storage).then((error) => {
+        if (error) latest.current.onError(error)
       })
     }
     window.addEventListener('dragover', onDragOver)

@@ -12,12 +12,14 @@ function dropOnWindow(file: File): Event {
   return event
 }
 
+const storage = { repo: { list: async () => [] }, autosaver: { flush: async () => {} } }
+
 beforeEach(() => resetEditor())
 
 describe('useProjectFileDrop', () => {
   it('opens a project file dropped on the window', async () => {
     const blob = await writeProjectFile({ ...makeProject(), name: 'Dropped' }, {})
-    renderHook(() => useProjectFileDrop(() => {}))
+    renderHook(() => useProjectFileDrop(storage, () => {}))
     const event = dropOnWindow(new File([blob], 'Dropped.floorplan'))
     expect(event.defaultPrevented).toBe(true)
     await waitFor(() => expect(useEditor.getState().history?.present.name).toBe('Dropped'))
@@ -25,7 +27,7 @@ describe('useProjectFileDrop', () => {
 
   it('reports damaged project files and ignores other files', async () => {
     const onError = vi.fn()
-    renderHook(() => useProjectFileDrop(onError))
+    renderHook(() => useProjectFileDrop(storage, onError))
     const ignored = dropOnWindow(new File(['x'], 'scan.png'))
     expect(ignored.defaultPrevented).toBe(true) // the browser must not navigate to the file
     dropOnWindow(new File(['nope'], 'broken.floorplan'))

@@ -64,6 +64,33 @@ export function updateProjectSettings(project: Project, patch: ProjectSettingsPa
   })
 }
 
+export interface CopyOptions {
+  newId: IdGen
+  /** Localised text added to the name, e.g. " (copy)". */
+  suffix: string
+}
+
+/**
+ * A copy that can be stored next to the original: it gets a new project id and, if it has a scan,
+ * a new image id, because browser storage keys scans by image id across all projects. Only the
+ * copy's scan is kept in the returned images.
+ */
+export function asCopy(
+  project: Project,
+  images: Record<string, Blob>,
+  { newId, suffix }: CopyOptions,
+): { project: Project; images: Record<string, Blob> } {
+  const copy: Project = { ...project, id: newId(), name: `${project.name}${suffix}` }
+  const backdrop = project.backdrop
+  if (!backdrop) return { project: copy, images: {} }
+  const imageId = newId()
+  const scan = images[backdrop.imageId]
+  return {
+    project: { ...copy, backdrop: { ...backdrop, imageId } },
+    images: scan ? { [imageId]: scan } : {},
+  }
+}
+
 /** Ids of every editable element, used to drop stale ids from the selection. */
 export function elementIds(project: Project): Set<string> {
   const ids = new Set<string>()
