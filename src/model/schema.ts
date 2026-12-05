@@ -1,6 +1,10 @@
 import { z } from 'zod'
 import type { Project } from './types'
 
+// The page's security policy forbids eval. Without this, zod probes `Function('')` on first
+// use, which is caught but still reports a script-src violation.
+z.config({ jitless: true })
+
 const id = z.string().min(1)
 const mm = z.number().int()
 const positiveMm = z.number().int().positive()
