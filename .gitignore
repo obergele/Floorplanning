@@ -68,5 +68,12 @@ env/
 # blueprints here so they never get committed by accident.
 /local/
 
+# --- Floorplanning project files ---
+# These contain the user's backdrop scan, so only synthetic test fixtures
+# may be committed.
+*.floorplan
+!/tests/fixtures/**/*.floorplan
+
 # --- Personal files ---
 /Otolle.docx
+/docs/questions-for-client.md
