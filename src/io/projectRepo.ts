@@ -48,23 +48,27 @@ export function createProjectRepo(dbName = 'floorplanning'): ProjectRepo {
 
   return {
     async save(project, images) {
+      const database = await db()
       const imageId = project.backdrop?.imageId
-      const blob = imageId ? images[imageId] : undefined
+      // A scan never changes after upload, so one that is already stored is not read or written
+      // again: with a large scan that would be megabytes of work on every autosave.
+      const stored = await database.getAllKeysFromIndex('images', 'byProject', project.id)
+      const blob = imageId && !stored.includes(imageId) ? images[imageId] : undefined
       // Read the bytes before opening the transaction: awaiting anything else inside an
       // IndexedDB transaction lets it auto-commit early.
       const data = blob ? (await readBlobBytes(blob)).buffer : undefined
 
-      const tx = (await db()).transaction(['projects', 'images'], 'readwrite')
+      const tx = database.transaction(['projects', 'images'], 'readwrite')
       const imageStore = tx.objectStore('images')
-      const pending: Promise<unknown>[] = [tx.objectStore('projects').put(project)]
-      const existing = await imageStore.index('byProject').getAllKeys(project.id)
-      for (const key of existing) if (key !== imageId) pending.push(imageStore.delete(key))
+      // Every request is made before the next await, so Promise.all handles all their failures.
+      const requests: Promise<unknown>[] = [tx.objectStore('projects').put(project), tx.done]
+      for (const key of stored) if (key !== imageId) requests.push(imageStore.delete(key))
       if (imageId && blob && data) {
-        pending.push(
+        requests.push(
           imageStore.put({ imageId, projectId: project.id, type: blob.type || 'image/png', data }),
         )
       }
-      await Promise.all([...pending, tx.done])
+      await Promise.all(requests)
     },
 
     async load(id) {
