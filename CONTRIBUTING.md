@@ -19,7 +19,8 @@ grow as they settle.
    (for example `fix/door-snapping` or `feat/pdf-import`).
 2. Make your change. Keep each pull request focused on one thing.
 3. Add or update tests and documentation where it makes sense.
-4. Make sure the project builds and the tests pass.
+4. Make sure everything passes: `npm run format`, `npm run lint`,
+   `npm run typecheck`, `npm test`, and `npm run test:e2e`.
 5. Open a pull request against `main` and fill in the template.
 
 ## Commit messages

@@ -1,6 +1,7 @@
 // Generates synthetic, made-up floor plans for tests. Never replace these with real plans.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { crc32, deflateSync } from 'node:zlib'
+import { strToU8, zipSync } from 'fflate'
 
 const OUT = new URL('../tests/fixtures/', import.meta.url)
 
@@ -115,4 +116,45 @@ mkdirSync(OUT, { recursive: true })
 writeFileSync(new URL('synthetic-plan.png', OUT), encodePng())
 writeFileSync(new URL('synthetic-plan.pdf', OUT), encodePdf([page1, page2]))
 writeFileSync(new URL('corrupt.pdf', OUT), 'This is not a PDF file.\n')
+// ---------- many-walls.floorplan (spec §13 performance target: 500 walls, no scan) ----------
+function manyWallsProject() {
+  const walls = []
+  for (let i = 0; i < 250; i++) {
+    const x = (i % 25) * 4000
+    const y = Math.floor(i / 25) * 4000
+    const wall = { thickness: 200, height: 2600, kind: 'partition' }
+    walls.push({ id: `h${i}`, a: { x, y }, b: { x: x + 3500, y }, ...wall })
+    walls.push({ id: `v${i}`, a: { x, y }, b: { x, y: y + 3500 }, ...wall })
+  }
+  const now = '2026-01-01T00:00:00.000Z'
+  return {
+    schemaVersion: 1,
+    id: 'fixture-many-walls',
+    name: 'Performance check (500 walls)',
+    createdAt: now,
+    updatedAt: now,
+    northAngle: 0,
+    defaultWallHeight: 2600,
+    base: { walls, openings: [] },
+    variants: [
+      {
+        id: 'fixture-current',
+        name: 'Current',
+        demolishedBaseWallIds: [],
+        demolishedBaseOpeningIds: [],
+        walls: [],
+        openings: [],
+        units: [],
+        rooms: [],
+        furniture: [],
+      },
+    ],
+  }
+}
+
+writeFileSync(
+  new URL('many-walls.floorplan', OUT),
+  zipSync({ 'project.json': strToU8(JSON.stringify(manyWallsProject())) }),
+)
+
 console.log('Wrote synthetic fixtures to tests/fixtures/')
