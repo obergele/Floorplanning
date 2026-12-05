@@ -1,0 +1,162 @@
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { useTranslation } from 'react-i18next'
+import type { Point, Project } from '../model/types'
+import type { Viewport } from '../store/types'
+import { BackdropLayer } from './BackdropLayer'
+import './canvas.css'
+import { isTypingTarget } from './dom'
+import { OpeningLayer } from './OpeningLayer'
+import type { OverlayShape } from './overlay'
+import { OverlayLayer } from './OverlayLayer'
+import { screenToModel, zoomAt, type Size } from './viewport'
+import { WallLayer } from './WallLayer'
+
+export interface CanvasPointer {
+  /** Plan coordinates in millimetres, not rounded. */
+  point: Point
+  shiftKey: boolean
+  altKey: boolean
+}
+
+export interface PlanCanvasProps {
+  project: Project
+  imageUrl: string | null
+  viewport: Viewport
+  selection: readonly string[]
+  overlay: readonly OverlayShape[]
+  onViewportChange(viewport: Viewport): void
+  onPointerDown(pointer: CanvasPointer): void
+  onPointerMove(pointer: CanvasPointer): void
+  onPointerUp(pointer: CanvasPointer): void
+  onResize(size: Size): void
+}
+
+interface PanDrag {
+  startX: number
+  startY: number
+  viewport: Viewport
+}
+
+export function PlanCanvas(props: PlanCanvasProps) {
+  const { t } = useTranslation()
+  const svgRef = useRef<SVGSVGElement>(null)
+  const panDrag = useRef<PanDrag | null>(null)
+  const spaceHeld = useRef(false)
+  const latest = useRef(props)
+
+  useEffect(() => {
+    latest.current = props
+  })
+
+  // The wheel listener must be non-passive to stop the page from scrolling or zooming.
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const rect = svg.getBoundingClientRect()
+      const { viewport, onViewportChange } = latest.current
+      const factor = Math.exp(-e.deltaY * 0.0015)
+      onViewportChange(
+        zoomAt(viewport, factor, { x: e.clientX - rect.left, y: e.clientY - rect.top }),
+      )
+    }
+    svg.addEventListener('wheel', onWheel, { passive: false })
+    return () => svg.removeEventListener('wheel', onWheel)
+  }, [])
+
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.code === 'Space' && !isTypingTarget(e.target)) {
+        spaceHeld.current = true
+        e.preventDefault()
+      }
+    }
+    const up = (e: KeyboardEvent) => {
+      if (e.code === 'Space') spaceHeld.current = false
+    }
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+    }
+  }, [])
+
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(([entry]) => {
+      latest.current.onResize({ width: entry.contentRect.width, height: entry.contentRect.height })
+    })
+    observer.observe(svg)
+    return () => observer.disconnect()
+  }, [])
+
+  const toPointer = (e: ReactPointerEvent<SVGSVGElement>): CanvasPointer => {
+    const rect = e.currentTarget.getBoundingClientRect()
+    return {
+      point: screenToModel(props.viewport, { x: e.clientX - rect.left, y: e.clientY - rect.top }),
+      shiftKey: e.shiftKey,
+      altKey: e.altKey,
+    }
+  }
+
+  const handlePointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+    if (e.button === 1 || (e.button === 0 && spaceHeld.current)) {
+      e.preventDefault()
+      panDrag.current = { startX: e.clientX, startY: e.clientY, viewport: props.viewport }
+      return
+    }
+    if (e.button === 0) props.onPointerDown(toPointer(e))
+  }
+
+  const handlePointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
+    const drag = panDrag.current
+    if (drag) {
+      props.onViewportChange({
+        ...drag.viewport,
+        panX: drag.viewport.panX + e.clientX - drag.startX,
+        panY: drag.viewport.panY + e.clientY - drag.startY,
+      })
+      return
+    }
+    props.onPointerMove(toPointer(e))
+  }
+
+  const handlePointerUp = (e: ReactPointerEvent<SVGSVGElement>) => {
+    if (panDrag.current) {
+      panDrag.current = null
+      return
+    }
+    if (e.button === 0) props.onPointerUp(toPointer(e))
+  }
+
+  const { zoom, panX, panY } = props.viewport
+  const selected = new Set(props.selection)
+  return (
+    <svg
+      ref={svgRef}
+      className="plan-canvas"
+      data-testid="plan-canvas"
+      role="img"
+      aria-label={t('canvas.label')}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <g transform={`translate(${panX} ${panY}) scale(${zoom})`}>
+        <BackdropLayer backdrop={props.project.backdrop} imageUrl={props.imageUrl} />
+        <WallLayer walls={props.project.base.walls} selected={selected} />
+        <OpeningLayer
+          walls={props.project.base.walls}
+          openings={props.project.base.openings}
+          selected={selected}
+        />
+        <OverlayLayer shapes={props.overlay} zoom={zoom} />
+      </g>
+    </svg>
+  )
+}

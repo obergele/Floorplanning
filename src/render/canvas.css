@@ -1,0 +1,90 @@
+.plan-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: #ffffff;
+  touch-action: none;
+  user-select: none;
+  cursor: crosshair;
+}
+
+.plan-canvas * {
+  vector-effect: non-scaling-stroke;
+}
+
+.wall--exterior {
+  fill: #1f2933;
+}
+.wall--loadBearing {
+  fill: #3e4c59;
+}
+.wall--partition {
+  fill: #7b8794;
+}
+.wall.is-selected {
+  fill: #2563eb;
+}
+
+.opening-gap {
+  fill: #ffffff;
+}
+.opening-leaf,
+.opening-arc,
+.opening-pane {
+  fill: none;
+  stroke: #1f2933;
+  stroke-width: 1.5px;
+}
+.opening-arc {
+  stroke-dasharray: 4 3;
+}
+.opening.is-selected .opening-gap {
+  fill: #dbeafe;
+}
+.opening.is-selected .opening-leaf,
+.opening.is-selected .opening-arc,
+.opening.is-selected .opening-pane {
+  stroke: #2563eb;
+  stroke-width: 2.5px;
+}
+
+.overlay-wall {
+  fill: rgba(37, 99, 235, 0.35);
+  stroke: #2563eb;
+  stroke-width: 1px;
+}
+.overlay-guide {
+  stroke: #f97316;
+  stroke-width: 1px;
+  stroke-dasharray: 6 4;
+}
+.overlay-snap {
+  fill: none;
+  stroke: #f97316;
+  stroke-width: 2px;
+}
+.overlay-handle {
+  fill: #ffffff;
+  stroke: #2563eb;
+  stroke-width: 1.5px;
+}
+.overlay-box {
+  fill: rgba(37, 99, 235, 0.08);
+  stroke: #2563eb;
+  stroke-width: 1px;
+  stroke-dasharray: 4 3;
+}
+.overlay-measure {
+  stroke: #db2777;
+  stroke-width: 2px;
+}
+.overlay-measure-end {
+  fill: #db2777;
+}
+.overlay-label {
+  fill: #0f172a;
+  font-family: system-ui, sans-serif;
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 3px;
+}
