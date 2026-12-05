@@ -30,6 +30,12 @@ describe('detectLanguage', () => {
     expect(detectLanguage(null, ['de-DE'])).toBe('en')
     expect(detectLanguage('xx', [])).toBe('en')
   })
+
+  it('uses Finnish only if the browser prefers it to English', () => {
+    expect(detectLanguage(null, ['en-US', 'fi-FI'])).toBe('en')
+    expect(detectLanguage(null, ['FI', 'en'])).toBe('fi')
+    expect(detectLanguage(null, ['de-DE', 'en-GB', 'fi'])).toBe('en')
+  })
 })
 
 describe('formatting', () => {

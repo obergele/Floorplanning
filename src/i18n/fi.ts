@@ -47,7 +47,7 @@ export const fi: Messages = {
     window: 'Ikkuna',
     calibrate: 'Aseta mittakaava',
     straighten: 'Suorista skannaus',
-    upload: 'Lataa skannaus',
+    upload: 'Tuo skannaus',
     wallKind: 'Seinätyyppi',
   },
   wallKind: { exterior: 'Ulkoseinä', loadBearing: 'Kantava seinä', partition: 'Väliseinä' },
@@ -73,7 +73,7 @@ export const fi: Messages = {
     straightened: 'Skannaus suoristettu.',
     downscaled:
       'Kuva oli hyvin suuri, joten se pienennettiin kokoon {{width}} × {{height}} pikseliä.',
-    noBackdrop: 'Lataa ensin skannaus.',
+    noBackdrop: 'Tuo ensin skannaus.',
     openedAsCopy:
       'Tästä projektista on tähän selaimeen tallennettu eri versio, joten tiedosto avattiin kopiona.',
   },
@@ -95,7 +95,7 @@ export const fi: Messages = {
     saveFailed: 'Tiedostoa ei voitu tallentaa.',
   },
   upload: {
-    title: 'Lataa pohjapiirustus',
+    title: 'Tuo pohjapiirustus',
     body: 'Valitse skannattu piirustus kuvana (PNG, JPEG) tai PDF-tiedostona. Voit piirtää sen päälle ja asettaa mittakaavan.',
     choose: 'Valitse tiedosto',
     drop: 'tai pudota tiedosto tähän',
