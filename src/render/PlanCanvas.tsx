@@ -103,7 +103,11 @@ export function PlanCanvas(props: PlanCanvasProps) {
   }
 
   const handlePointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
-    e.currentTarget.setPointerCapture?.(e.pointerId)
+    try {
+      e.currentTarget.setPointerCapture?.(e.pointerId)
+    } catch {
+      // NotFoundError when the pointer is no longer active. Capture is only a convenience.
+    }
     if (e.button === 1 || (e.button === 0 && spaceHeld.current)) {
       e.preventDefault()
       panDrag.current = { startX: e.clientX, startY: e.clientY, viewport: props.viewport }

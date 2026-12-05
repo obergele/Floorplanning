@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { makeProject } from '../model/testing'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { makeProject, makeWall } from '../model/testing'
+import { fitBounds, projectBounds } from '../render/viewport'
 import { resetEditor, useEditor } from '../store/editorStore'
 import { Editor } from './Editor'
 
@@ -17,6 +18,8 @@ const clickCanvas = (x: number, y: number) => {
   pointer('pointerDown', x, y)
   pointer('pointerUp', x, y)
 }
+
+afterEach(() => vi.unstubAllGlobals())
 
 beforeEach(() => {
   resetEditor()
@@ -52,5 +55,27 @@ describe('Editor', () => {
     fireEvent.keyDown(window, { key: 'Escape' })
     fireEvent.keyDown(window, { key: 'z', ctrlKey: true })
     expect(walls()).toEqual([])
+  })
+
+  it('fits the view to a newly opened project, also when neither has a scan', () => {
+    const size = { width: 800, height: 600 }
+    // jsdom has no layout; report a fixed canvas size so the editor can fit the view.
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        report: ResizeObserverCallback
+        constructor(report: ResizeObserverCallback) {
+          this.report = report
+        }
+        observe() {
+          this.report([{ contentRect: size } as ResizeObserverEntry], this as never)
+        }
+        disconnect() {}
+      },
+    )
+    render(<Editor {...storage} />)
+    const next = { ...makeProject({ walls: [makeWall('w1', [50000, 0], [60000, 0])] }), id: 'next' }
+    act(() => useEditor.getState().openProject(next, {}))
+    expect(useEditor.getState().viewport).toEqual(fitBounds(projectBounds(next), size))
   })
 })

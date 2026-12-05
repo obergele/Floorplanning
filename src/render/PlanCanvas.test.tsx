@@ -50,6 +50,19 @@ describe('PlanCanvas', () => {
     })
   })
 
+  it('still handles the press when the pointer cannot be captured', () => {
+    const onPointerDown = vi.fn()
+    renderCanvas({ onPointerDown })
+    const svg = screen.getByTestId('plan-canvas')
+    Object.assign(svg, {
+      setPointerCapture: () => {
+        throw new DOMException('No active pointer', 'NotFoundError')
+      },
+    })
+    fireEvent.pointerDown(svg, { clientX: 150, clientY: 120, button: 0 })
+    expect(onPointerDown).toHaveBeenCalledTimes(1)
+  })
+
   it('pans with the middle button without involving the tool', () => {
     const onViewportChange = vi.fn()
     const onPointerDown = vi.fn()

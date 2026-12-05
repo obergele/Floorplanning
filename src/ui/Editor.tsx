@@ -29,6 +29,7 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
     const imageId = s.history?.present.backdrop?.imageId
     return imageId ? s.images[imageId] : undefined
   })
+  const projectId = useEditor((s) => s.history?.present.id)
   const scanKey = useEditor((s) => {
     const b = s.history?.present.backdrop
     return b ? `${b.imageId}:${b.mmPerPx}:${b.rotationDeg}` : 'none'
@@ -47,14 +48,15 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
     sizeRef.current = size
   }, [size])
 
-  // Fit the view once the canvas has a size, and again whenever the scan changes.
+  // Fit the view once the canvas has a size, and again when another project opens or the scan
+  // changes.
   const hasSize = size.width > 0 && size.height > 0
   useEffect(() => {
     if (!hasSize) return
     const editor = useEditor.getState()
     const present = editor.history?.present
     if (present) editor.setViewport(fitBounds(projectBounds(present), sizeRef.current))
-  }, [hasSize, scanKey])
+  }, [hasSize, projectId, scanKey])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
