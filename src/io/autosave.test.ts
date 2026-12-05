@@ -50,4 +50,40 @@ describe('autosaver', () => {
     await vi.advanceTimersByTimeAsync(2000)
     expect(save).toHaveBeenCalledTimes(1)
   })
+
+  it('never overlaps saves and writes them in order', async () => {
+    const resolvers: Array<() => void> = []
+    const save = vi.fn<ProjectRepo['save']>(
+      () => new Promise<void>((resolve) => resolvers.push(resolve)),
+    )
+    const saver = createAutosaver({ repo: fakeRepo(save), onStatus: () => {} })
+    saver.schedule({ ...makeProject(), name: 'A' }, {})
+    await vi.advanceTimersByTimeAsync(1000)
+    saver.schedule({ ...makeProject(), name: 'B' }, {})
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(save).toHaveBeenCalledTimes(1)
+    resolvers[0]()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(save).toHaveBeenCalledTimes(2)
+    expect(save.mock.calls.map((call) => call[0].name)).toEqual(['A', 'B'])
+  })
+
+  it('flush waits for an in-flight save', async () => {
+    const resolvers: Array<() => void> = []
+    const save = vi.fn<ProjectRepo['save']>(
+      () => new Promise<void>((resolve) => resolvers.push(resolve)),
+    )
+    const saver = createAutosaver({ repo: fakeRepo(save), onStatus: () => {} })
+    saver.schedule(makeProject(), {})
+    await vi.advanceTimersByTimeAsync(1000)
+    let flushed = false
+    const flushing = saver.flush().then(() => {
+      flushed = true
+    })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(flushed).toBe(false)
+    resolvers[0]()
+    await flushing
+    expect(flushed).toBe(true)
+  })
 })
