@@ -85,6 +85,12 @@ describe('moveOpening', () => {
 })
 
 describe('updateOpenings', () => {
+  it('leaves fields alone when the patch has them as undefined', () => {
+    const before = withDoor(3000).base.openings[0]
+    const p = unwrap(updateOpenings(withDoor(3000), ['o1'], { width: undefined, sill: undefined }))
+    expect(p.base.openings[0]).toEqual(before)
+  })
+
   it('changes the width and keeps the opening on the wall', () => {
     const p = unwrap(updateOpenings(withDoor(3000), ['o1'], { width: 1200 }))
     expect(p.base.openings[0]).toMatchObject({ width: 1200, offset: 2800 })

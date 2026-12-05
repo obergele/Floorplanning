@@ -64,7 +64,11 @@ export function updateWalls(
   if (patch.thickness !== undefined && !isPositiveInt(patch.thickness)) return fail('invalidValue')
   if (patch.height !== undefined && !isPositiveInt(patch.height)) return fail('invalidValue')
   const selected = new Set(ids)
-  const update = (w: Wall): Wall => (selected.has(w.id) ? { ...w, ...patch } : w)
+  // A key given as undefined means "no change", not "clear the value".
+  const changes = Object.fromEntries(
+    Object.entries(patch).filter(([, value]) => value !== undefined),
+  ) as WallPatch
+  const update = (w: Wall): Wall => (selected.has(w.id) ? { ...w, ...changes } : w)
   return ok({
     ...project,
     base: { ...project.base, walls: project.base.walls.map(update) },

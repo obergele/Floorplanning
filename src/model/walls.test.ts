@@ -103,6 +103,13 @@ describe('updateWalls', () => {
       error: 'invalidValue',
     })
   })
+
+  it('leaves fields alone when the patch has them as undefined', () => {
+    const before = corner().base.walls[0]
+    const p = unwrap(updateWalls(corner(), ['w1'], { height: undefined, thickness: 150 }))
+    expect(p.base.walls[0]).toEqual({ ...before, thickness: 150 })
+    expect(p.base.walls[0].height).toBe(before.height)
+  })
 })
 
 describe('moveWallEndpoint', () => {
