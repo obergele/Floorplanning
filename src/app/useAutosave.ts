@@ -13,9 +13,17 @@ export function useAutosave(repo: ProjectRepo): void {
     const unsubscribe = useEditor.subscribe((state, previous) => {
       const project = state.history?.present
       if (!project) return
-      if (project !== previous.history?.present || state.images !== previous.images) {
-        saver.schedule(project, state.images)
+      if (project === previous.history?.present && state.images === previous.images) return
+      const previousId = previous.history?.present.id
+      if (previousId !== undefined && previousId !== project.id) {
+        // A different project was opened: write the previous project's pending edit first.
+        void saver.flush().then(() => {
+          const latest = useEditor.getState()
+          if (latest.history) saver.schedule(latest.history.present, latest.images)
+        })
+        return
       }
+      saver.schedule(project, state.images)
     })
     const flush = () => void saver.flush()
     window.addEventListener('pagehide', flush)
