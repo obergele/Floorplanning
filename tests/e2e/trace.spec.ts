@@ -13,6 +13,11 @@ test('trace walls over a calibrated scan, then save, reload, and reopen', async 
 }, testInfo) => {
   await useDownloadsForSaving(page)
   await createProject(page, 'E2E plan')
+  // The canvas fills the editor whether or not the autosave warning banner is shown.
+  await expect(page.getByTestId('plan-canvas')).toBeVisible()
+  const canvasBox = await page.getByTestId('plan-canvas').boundingBox()
+  const viewportHeight = page.viewportSize()?.height ?? 0
+  expect(canvasBox?.height ?? 0).toBeGreaterThan(0.6 * viewportHeight)
   await uploadScan(page, 'synthetic-plan.png')
   await expect(page.getByTestId('backdrop')).toBeVisible()
   await expect(tool(page, 'Set scale')).toHaveAttribute('aria-pressed', 'true')

@@ -164,10 +164,11 @@ h3 {
   font-weight: 600;
 }
 
-/* Editor layout */
+/* Editor layout. A column of flex items, so the body fills the height whether or not the
+   save banner is shown. */
 .editor {
-  display: grid;
-  grid-template-rows: auto auto 1fr auto;
+  display: flex;
+  flex-direction: column;
   height: 100%;
 }
 .topbar {
@@ -212,8 +213,10 @@ h3 {
   border-bottom: 1px solid #fecaca;
 }
 .editor-body {
+  flex: 1;
   display: grid;
   grid-template-columns: 180px minmax(0, 1fr) 260px;
+  grid-template-rows: minmax(0, 1fr);
   min-height: 0;
 }
 .toolbar {
