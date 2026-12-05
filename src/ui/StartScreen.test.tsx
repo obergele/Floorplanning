@@ -16,11 +16,13 @@ const repoWith = (
   remove: vi.fn(async () => {}),
 })
 
+const autosaver = { flush: async () => {} }
+
 beforeEach(() => resetEditor())
 
 describe('StartScreen', () => {
   it('creates a named project and opens the upload dialog', async () => {
-    render(<StartScreen repo={repoWith([])} />)
+    render(<StartScreen repo={repoWith([])} autosaver={autosaver} />)
     await userEvent.type(screen.getByLabelText('Project name'), 'My home')
     await userEvent.click(screen.getByRole('button', { name: 'Create project' }))
     const state = useEditor.getState()
@@ -30,7 +32,7 @@ describe('StartScreen', () => {
   })
 
   it('uses a default name when none is given', async () => {
-    render(<StartScreen repo={repoWith([])} />)
+    render(<StartScreen repo={repoWith([])} autosaver={autosaver} />)
     await userEvent.click(screen.getByRole('button', { name: 'Create project' }))
     expect(useEditor.getState().history?.present.name).toBe('Untitled plan')
   })
@@ -43,6 +45,7 @@ describe('StartScreen', () => {
           project,
           images: {},
         })}
+        autosaver={autosaver}
       />,
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Open' }))
@@ -50,7 +53,7 @@ describe('StartScreen', () => {
   })
 
   it('shows an error for files that are not project files', async () => {
-    render(<StartScreen repo={repoWith([])} />)
+    render(<StartScreen repo={repoWith([])} autosaver={autosaver} />)
     fireEvent.change(screen.getByTestId('start-open-input'), {
       target: { files: [new File(['nope'], 'x.floorplan')] },
     })

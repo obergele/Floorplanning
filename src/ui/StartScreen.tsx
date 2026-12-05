@@ -2,13 +2,20 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatDate } from '../i18n/format'
 import { useLanguage } from '../i18n/useLanguage'
+import type { Autosaver } from '../io/autosave'
 import type { ProjectRepo, ProjectSummary } from '../io/projectRepo'
 import { useEditor } from '../store/editorStore'
 import { LanguageSwitch } from './LanguageSwitch'
 import { openProjectFile, startNewProject } from './projectActions'
 import { useProjectFileDrop } from './useProjectFileDrop'
 
-export function StartScreen({ repo }: { repo: ProjectRepo }) {
+export interface StartScreenProps {
+  repo: ProjectRepo
+  /** Storage is read only after pending autosaves finish, so a just-closed edit is never lost. */
+  autosaver: Pick<Autosaver, 'flush'>
+}
+
+export function StartScreen({ repo, autosaver }: StartScreenProps) {
   const { t } = useTranslation()
   const language = useLanguage()
   const [projects, setProjects] = useState<ProjectSummary[]>([])
@@ -17,11 +24,12 @@ export function StartScreen({ repo }: { repo: ProjectRepo }) {
   useProjectFileDrop((failure) => setError(t(`errors.${failure}`)))
 
   const refresh = useCallback(() => {
-    repo
-      .list()
+    autosaver
+      .flush()
+      .then(() => repo.list())
       .then(setProjects)
       .catch(() => setProjects([]))
-  }, [repo])
+  }, [repo, autosaver])
 
   useEffect(() => {
     refresh()
@@ -34,12 +42,14 @@ export function StartScreen({ repo }: { repo: ProjectRepo }) {
   }
 
   const openStored = async (id: string) => {
+    await autosaver.flush()
     const stored = await repo.load(id)
     if (stored) useEditor.getState().openProject(stored.project, stored.images)
   }
 
   const remove = async (summary: ProjectSummary) => {
     if (!window.confirm(t('start.confirmDelete', { name: summary.name }))) return
+    await autosaver.flush() // a save still running must not bring the project back
     await repo.remove(summary.id)
     refresh()
   }

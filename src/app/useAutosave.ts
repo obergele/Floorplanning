@@ -1,18 +1,20 @@
 import { useEffect } from 'react'
-import { createAutosaver } from '../io/autosave'
-import type { ProjectRepo } from '../io/projectRepo'
+import type { Autosaver } from '../io/autosave'
 import { useEditor } from '../store/editorStore'
 
-/** Saves the open project to the browser shortly after every change, and when the page is hidden. */
-export function useAutosave(repo: ProjectRepo): void {
+/**
+ * Saves the open project to the browser shortly after every change, and at once when it is
+ * closed or the page is hidden.
+ */
+export function useAutosave(saver: Autosaver): void {
   useEffect(() => {
-    const saver = createAutosaver({
-      repo,
-      onStatus: (status) => useEditor.getState().setSaveStatus(status),
-    })
     const unsubscribe = useEditor.subscribe((state, previous) => {
       const project = state.history?.present
-      if (!project) return
+      if (!project) {
+        // Closed: save the last edit now, so reopening the project reads it from storage.
+        if (previous.history) void saver.flush()
+        return
+      }
       if (project === previous.history?.present && state.images === previous.images) return
       const previousId = previous.history?.present.id
       if (previousId !== undefined && previousId !== project.id) {
@@ -28,5 +30,5 @@ export function useAutosave(repo: ProjectRepo): void {
       window.removeEventListener('pagehide', flush)
       void saver.flush()
     }
-  }, [repo])
+  }, [saver])
 }
