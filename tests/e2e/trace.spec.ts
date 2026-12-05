@@ -64,7 +64,8 @@ test('trace walls over a calibrated scan, then save, reload, and reopen', async 
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Save file' }).click()
   const download = await downloadPromise
-  expect(download.suggestedFilename()).toBe('E2E plan.floorplan')
+  // The app suggests "E2E plan.floorplan"; WebKit on Linux replaces the space with "_".
+  expect(download.suggestedFilename()).toMatch(/^E2E[ _]plan\.floorplan$/)
   const savedFile = testInfo.outputPath('saved.floorplan')
   await download.saveAs(savedFile)
 
