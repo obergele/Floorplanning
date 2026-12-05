@@ -152,9 +152,13 @@ function manyWallsProject() {
   }
 }
 
+// A fixed time, so every run writes the same bytes. Zip stores local time, so build the date from
+// local fields: then the bytes do not depend on the time zone either.
+const ZIP_MTIME = new Date(2026, 0, 1)
+
 writeFileSync(
   new URL('many-walls.floorplan', OUT),
-  zipSync({ 'project.json': strToU8(JSON.stringify(manyWallsProject())) }),
+  zipSync({ 'project.json': strToU8(JSON.stringify(manyWallsProject())) }, { mtime: ZIP_MTIME }),
 )
 
 console.log('Wrote synthetic fixtures to tests/fixtures/')
