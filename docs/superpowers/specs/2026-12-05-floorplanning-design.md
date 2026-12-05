@@ -93,11 +93,13 @@ model.
 
 ### Main dependencies
 
-`react`, `zustand` with `immer` (state and history), `pdfjs-dist` (PDF pages),
-`fflate` (project file zip), `jspdf` with `svg2pdf.js` (PDF export), `zod`
-(file validation), `i18next` with `react-i18next`, `nanoid` (IDs), and a
-polygon boolean library such as `polygon-clipping` (room-fill detection). The
-implementation plan confirms the final choices.
+`react`, `zustand` (state and history), `pdfjs-dist` (PDF pages, loaded only
+when a PDF is opened), `fflate` (project file zip), `idb` (IndexedDB),
+`jspdf` with `svg2pdf.js` (PDF export), `zod` (file validation), `i18next`
+with `react-i18next`, `nanoid` (IDs), and a polygon boolean library such as
+`polygon-clipping` (room-fill detection). Model updates are plain immutable
+object updates, so no Immer. Each milestone's implementation plan confirms the
+choices it needs.
 
 ## 6. Data model
 
@@ -130,6 +132,7 @@ interface Backdrop {
   offset: Point;                  // image origin in model space
   opacity: number;                // 0–1
   visible: boolean;
+  calibrated: boolean;            // false until the user sets the scale
 }
 
 interface Structure {
@@ -357,7 +360,7 @@ The bottom bar always describes what the active tool expects next, for example
 
 ### Undo and redo
 
-The history holds project snapshots (with structural sharing via Immer), up to
+The history holds project snapshots (immutable updates share unchanged parts), up to
 200 steps. Editor state such as selection and zoom is not part of the history.
 History lasts for the session only.
 
@@ -415,11 +418,16 @@ History lasts for the session only.
   attempt to reach another origin. Starting point:
 
   ```
-  default-src 'self'; script-src 'self'; style-src 'self';
+  default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self';
   img-src 'self' blob: data:; font-src 'self'; connect-src 'self' blob:;
   worker-src 'self' blob:; object-src 'none'; base-uri 'none';
   form-action 'none'; frame-ancestors 'none'
   ```
+
+  `'wasm-unsafe-eval'` allows WebAssembly only, not JavaScript `eval`. pdf.js
+  needs it for the JPEG 2000 and JBIG2 decoders common in scanned PDFs. Its
+  WebAssembly files, character maps, and standard fonts are served from the
+  app's own origin.
 
   The implementation verifies this policy against the production build and
   adjusts it only where the build demonstrably requires it.
@@ -478,7 +486,8 @@ History lasts for the session only.
 
 ### CI and deployment
 
-- GitHub Actions run typecheck, lint (ESLint), format check (Prettier), unit
+- GitHub Actions run typecheck, lint (oxlint, as shipped with the current Vite
+  template), format check (Prettier), unit
   and component tests, end-to-end tests, the file check, and the production
   build.
 - Vercel builds a preview for every pull request and deploys production from
