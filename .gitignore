@@ -19,6 +19,10 @@ $RECYCLE.BIN/
 *~
 *.sublime-workspace
 
+# --- Claude Code local state ---
+/.claude/worktrees/
+/.claude/settings.local.json
+
 # --- Environment & secrets ---
 .env
 .env.*
@@ -68,5 +72,17 @@ env/
 # blueprints here so they never get committed by accident.
 /local/
 
+# --- Floorplanning project files ---
+# These contain the user's backdrop scan, so only synthetic test fixtures
+# may be committed.
+*.floorplan
+!/tests/fixtures/**/*.floorplan
+
 # --- Personal files ---
-/Otolle.docx
+/docs/questions-for-client.md
+
+# --- Build and test output ---
+/public/pdfjs/
+/test-results/
+/playwright-report/
+/blob-report/

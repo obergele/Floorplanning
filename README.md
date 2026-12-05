@@ -5,8 +5,9 @@
 A floor planning tool for mapping out room layouts, walls, doors, and furniture
 from a blueprint.
 
-> **Status:** early development. Nothing is usable yet. Expect the scope,
-> structure, and name (Floorplanning is a working title) to change.
+> **Status:** milestone 1 of 3. You can upload a scan, set its scale, and trace
+> walls, doors, and windows. Plan variants, rooms, apartments, furniture, and
+> export come next. Floorplanning is a working title.
 
 ## Goals
 
@@ -18,10 +19,38 @@ from a blueprint.
 - **Furnish rooms.** Place, move, and rotate furniture to try out layouts.
 - **Measure and export.** Read off room sizes and export the plan.
 
-## Getting started
+## Privacy
 
-There's nothing to install or run yet. Setup instructions will land here once
-the first working version exists.
+Floorplanning runs entirely in your browser. Plans are saved in the browser's
+own storage and in `.floorplan` files you save yourself. The app never uploads
+your plans, uses no analytics, and its security policy blocks connections to
+any other server.
+
+## Development
+
+Requirements: Node.js 22 and npm.
+
+```bash
+npm ci
+npm run dev          # start the app at http://localhost:5173
+npm test             # unit and component tests
+npm run typecheck
+npm run lint
+npm run format       # format all files with Prettier
+```
+
+End-to-end tests run against the production build in Chromium, Firefox, and
+WebKit:
+
+```bash
+npx playwright install
+npm run test:e2e
+```
+
+Test fixtures are synthetic. Regenerate them with `npm run fixtures`; never
+commit real floor plans.
+
+The app is deployed on Vercel. `vercel.json` holds its security headers.
 
 ## Contributing
 
