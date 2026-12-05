@@ -1,0 +1,8 @@
+dist
+coverage
+public/pdfjs
+tests/fixtures
+test-results
+playwright-report
+package-lock.json
+*.md

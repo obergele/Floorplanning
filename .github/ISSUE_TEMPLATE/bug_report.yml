@@ -1,6 +1,6 @@
 name: Bug report
 description: Something isn't working as expected
-labels: ["bug"]
+labels: ['bug']
 body:
   - type: markdown
     attributes:
@@ -35,7 +35,7 @@ body:
     attributes:
       label: Environment
       description: OS, browser (if applicable), and app version or commit.
-      placeholder: "Windows 11, Firefox 133, commit abc1234"
+      placeholder: 'Windows 11, Firefox 133, commit abc1234'
   - type: textarea
     id: extra
     attributes:

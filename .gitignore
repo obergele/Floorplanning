@@ -80,3 +80,9 @@ env/
 
 # --- Personal files ---
 /docs/questions-for-client.md
+
+# --- Build and test output ---
+/public/pdfjs/
+/test-results/
+/playwright-report/
+/blob-report/
