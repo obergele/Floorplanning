@@ -68,6 +68,27 @@ describe('autosaver', () => {
     expect(save.mock.calls.map((call) => call[0].name)).toEqual(['A', 'B'])
   })
 
+  it('flush captures the pending job immediately', async () => {
+    const resolvers: Array<() => void> = []
+    const save = vi.fn<ProjectRepo['save']>(
+      () => new Promise<void>((resolve) => resolvers.push(resolve)),
+    )
+    const saver = createAutosaver({ repo: fakeRepo(save), onStatus: () => {} })
+    saver.schedule({ ...makeProject(), name: 'X' }, {})
+    await vi.advanceTimersByTimeAsync(1000)
+    saver.schedule({ ...makeProject(), name: 'A' }, {})
+    const flushing = saver.flush()
+    saver.schedule({ ...makeProject(), name: 'B' }, {})
+    resolvers[0]()
+    await vi.advanceTimersByTimeAsync(0)
+    resolvers[1]()
+    await flushing
+    await vi.advanceTimersByTimeAsync(1000)
+    resolvers[2]?.()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(save.mock.calls.map((call) => call[0].name)).toEqual(['X', 'A', 'B'])
+  })
+
   it('flush waits for an in-flight save', async () => {
     const resolvers: Array<() => void> = []
     const save = vi.fn<ProjectRepo['save']>(

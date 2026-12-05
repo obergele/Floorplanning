@@ -14,9 +14,14 @@ export interface AutosaverOptions {
   onStatus(status: SaveStatus): void
 }
 
+interface Job {
+  project: Project
+  images: Record<string, Blob>
+}
+
 export function createAutosaver({ repo, delayMs = 1000, onStatus }: AutosaverOptions): Autosaver {
   let timer: ReturnType<typeof setTimeout> | undefined
-  let pending: { project: Project; images: Record<string, Blob> } | undefined
+  let pending: Job | undefined
   let persistRequested = false
   // Saves run one after another, so an older write can never finish after a newer one.
   let inFlight: Promise<void> = Promise.resolve()
@@ -26,9 +31,7 @@ export function createAutosaver({ repo, delayMs = 1000, onStatus }: AutosaverOpt
     timer = undefined
   }
 
-  async function runSave(): Promise<void> {
-    const job = pending
-    pending = undefined
+  async function runJob(job: Job | undefined): Promise<void> {
     if (!job) return
     onStatus('saving')
     try {
@@ -44,23 +47,27 @@ export function createAutosaver({ repo, delayMs = 1000, onStatus }: AutosaverOpt
     }
   }
 
-  function save(): Promise<void> {
-    inFlight = inFlight.then(runSave)
-    return inFlight
-  }
-
   return {
     schedule(project, images) {
       pending = { project, images }
       clearTimer()
       timer = setTimeout(() => {
         timer = undefined
-        void save()
+        // Takes the newest pending job when its turn comes, so edits keep coalescing.
+        inFlight = inFlight.then(() => {
+          const job = pending
+          pending = undefined
+          return runJob(job)
+        })
       }, delayMs)
     },
     async flush() {
       clearTimer()
-      await save()
+      // Capture the job now: later schedule() calls must not replace it while it waits its turn.
+      const job = pending
+      pending = undefined
+      inFlight = inFlight.then(() => runJob(job))
+      await inFlight
     },
     cancel() {
       clearTimer()

@@ -16,12 +16,8 @@ export function useAutosave(repo: ProjectRepo): void {
       if (project === previous.history?.present && state.images === previous.images) return
       const previousId = previous.history?.present.id
       if (previousId !== undefined && previousId !== project.id) {
-        // A different project was opened: write the previous project's pending edit first.
-        void saver.flush().then(() => {
-          const latest = useEditor.getState()
-          if (latest.history) saver.schedule(latest.history.present, latest.images)
-        })
-        return
+        // A different project was opened: flush captures the previous project's pending edit now.
+        void saver.flush()
       }
       saver.schedule(project, state.images)
     })
