@@ -40,6 +40,8 @@ export function TopBar({ repo, autosaver }: ProjectStorage) {
     try {
       fileHandle.current = await saveProjectFile(fileHandle.current)
     } catch {
+      // The file may have been moved or locked; ask where to save next time instead of failing again.
+      fileHandle.current = null
       editor().showMessage({ key: 'errors.saveFailed', tone: 'error' })
     }
   }

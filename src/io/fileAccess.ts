@@ -34,30 +34,34 @@ async function writeTo(handle: FileHandleLike, blob: Blob): Promise<void> {
 /**
  * Saves with the File System Access API where available (Chrome, Edge), writing back to the same
  * file on later saves. Elsewhere it downloads a copy. Returns the handle to reuse, or null.
+ *
+ * `build` makes the file. It runs only after the save dialog: Chromium shows that dialog only
+ * while it still counts the user's click, and building a file with a large scan takes time.
  */
 export async function saveFile(
-  blob: Blob,
+  build: () => Promise<Blob>,
   suggestedName: string,
   handle: FileHandleLike | null,
 ): Promise<FileHandleLike | null> {
   if (handle) {
-    await writeTo(handle, blob)
+    await writeTo(handle, await build())
     return handle
   }
   const picker = (window as unknown as { showSaveFilePicker?: SavePicker }).showSaveFilePicker
   if (typeof picker === 'function') {
+    let picked: FileHandleLike
     try {
-      const picked = await picker.call(window, {
+      picked = await picker.call(window, {
         suggestedName,
         types: [{ description: 'Floorplanning', accept: { 'application/zip': ['.floorplan'] } }],
       })
-      await writeTo(picked, blob)
-      return picked
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return null
       throw error
     }
+    await writeTo(picked, await build())
+    return picked
   }
-  downloadBlob(blob, suggestedName)
+  downloadBlob(await build(), suggestedName)
   return null
 }

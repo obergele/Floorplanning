@@ -64,6 +64,9 @@ export async function saveProjectFile(
   const { history, images } = useEditor.getState()
   if (!history) return handle
   const project = history.present
-  const blob = await writeProjectFile(project, images)
-  return saveFile(blob, `${safeFileName(project.name)}${PROJECT_FILE_EXTENSION}`, handle)
+  return saveFile(
+    () => writeProjectFile(project, images),
+    `${safeFileName(project.name)}${PROJECT_FILE_EXTENSION}`,
+    handle,
+  )
 }
