@@ -75,5 +75,4 @@ env/
 !/tests/fixtures/**/*.floorplan
 
 # --- Personal files ---
-/Otolle.docx
 /docs/questions-for-client.md
