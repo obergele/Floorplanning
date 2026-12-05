@@ -1,0 +1,38 @@
+import { describe, expect, it } from 'vitest'
+import { sequentialIds } from '../model/ids'
+import { makeProject } from '../model/testing'
+import { createRectangleTool } from './rectangleTool'
+import { createTestContext } from './testing'
+
+const at = (x: number, y: number) => ({ point: { x, y }, shiftKey: false, altKey: false })
+
+function setup() {
+  const { ctx, state } = createTestContext(makeProject())
+  return { ctx, state, tool: createRectangleTool(sequentialIds('w')) }
+}
+
+describe('rectangle tool', () => {
+  it('drags out four walls', () => {
+    const { ctx, state, tool } = setup()
+    tool.pointerDown(at(0, 0), ctx)
+    tool.pointerMove(at(4000, 3000), ctx)
+    expect(tool.overlay(ctx).filter((s) => s.kind === 'previewWall')).toHaveLength(4)
+    tool.pointerUp(at(4000, 3000), ctx)
+    expect(state.project.base.walls).toHaveLength(4)
+  })
+
+  it('ignores a click without a drag', () => {
+    const { ctx, state, tool } = setup()
+    tool.pointerDown(at(100, 100), ctx)
+    tool.pointerUp(at(100, 100), ctx)
+    expect(state.project.base.walls).toEqual([])
+    expect(state.messages).toEqual([])
+  })
+
+  it('reports a flat rectangle', () => {
+    const { ctx, state, tool } = setup()
+    tool.pointerDown(at(0, 0), ctx)
+    tool.pointerUp(at(4000, 0), ctx)
+    expect(state.messages).toEqual([{ key: 'errors.degenerateRectangle', tone: 'error' }])
+  })
+})
