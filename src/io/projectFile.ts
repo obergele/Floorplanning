@@ -1,4 +1,4 @@
-import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate'
+import { strFromU8, strToU8, unzipSync, zipSync, type Zippable } from 'fflate'
 import { loadProjectData, type LoadError } from '../model/migrate'
 import type { Project } from '../model/types'
 import { bytesToBlob, readBlobBytes } from './bytes'
@@ -13,11 +13,12 @@ export async function writeProjectFile(
   project: Project,
   images: Record<string, Blob>,
 ): Promise<Blob> {
-  const files: Record<string, Uint8Array> = { [PROJECT_JSON]: strToU8(JSON.stringify(project)) }
+  const files: Zippable = { [PROJECT_JSON]: strToU8(JSON.stringify(project)) }
   const image = project.backdrop ? images[project.backdrop.imageId] : undefined
   if (image) {
     const name = image.type === 'image/jpeg' ? 'backdrop.jpg' : 'backdrop.png'
-    files[name] = await readBlobBytes(image)
+    // PNG and JPEG are compressed already; deflating them again only costs time.
+    files[name] = [await readBlobBytes(image), { level: 0 }]
   }
   return bytesToBlob(zipSync(files), 'application/zip')
 }

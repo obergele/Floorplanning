@@ -1,4 +1,4 @@
-import { strToU8, zipSync } from 'fflate'
+import { strToU8, unzipSync, zipSync, type UnzipFileInfo } from 'fflate'
 import { describe, expect, it } from 'vitest'
 import { setBackdrop } from '../model/backdrop'
 import { makeProject, makeWall } from '../model/testing'
@@ -25,6 +25,20 @@ describe('project files', () => {
     expect(result.project).toEqual(project())
     expect(result.images.img1.type).toBe('image/png')
     expect([...(await readBlobBytes(result.images.img1))]).toEqual([1, 2, 3])
+  })
+
+  it('stores the scan as it is and compresses only project.json', async () => {
+    const image = new Blob([new Uint8Array(1000).fill(7)], { type: 'image/png' })
+    const file = await writeProjectFile(project(), { img1: image })
+    const entries: UnzipFileInfo[] = []
+    unzipSync(await readBlobBytes(file), {
+      filter: (entry) => {
+        entries.push(entry)
+        return false
+      },
+    })
+    const method = Object.fromEntries(entries.map((e) => [e.name, e.compression]))
+    expect(method).toEqual({ 'project.json': 8, 'backdrop.png': 0 })
   })
 
   it('keeps JPEG scans as JPEG', async () => {
