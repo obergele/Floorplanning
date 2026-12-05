@@ -7,6 +7,7 @@ import { createTool } from '../tools/createTool'
 import { CalibrateDialog } from './CalibrateDialog'
 import { createStoreToolContext } from './editorToolContext'
 import { HintBar } from './HintBar'
+import { PropertiesPanel } from './PropertiesPanel'
 import { SaveBanner } from './SaveBanner'
 import { Toolbar } from './Toolbar'
 import { TopBar } from './TopBar'
@@ -116,7 +117,7 @@ export function Editor() {
             onResize={setSize}
           />
         </div>
-        <div />
+        <PropertiesPanel />
       </div>
       <HintBar hint={tool.hint(ctx)} size={size} />
       {dialog?.kind === 'upload' && <UploadDialog />}
