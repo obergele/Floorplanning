@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ProjectRepo, ProjectSummary, StoredProject } from '../io/projectRepo'
 import { makeProject, TEST_NOW } from '../model/testing'
+import type { Project } from '../model/types'
 import { resetEditor, useEditor } from '../store/editorStore'
 import { StartScreen } from './StartScreen'
 
@@ -50,6 +51,55 @@ describe('StartScreen', () => {
     )
     await userEvent.click(await screen.findByRole('button', { name: 'Open' }))
     expect(useEditor.getState().history?.present.name).toBe('Saved plan')
+  })
+
+  it('refuses a stored project that is not valid', async () => {
+    const broken = { ...makeProject(), id: 'a', name: 'Broken', defaultWallHeight: -1 }
+    render(
+      <StartScreen
+        repo={repoWith([{ id: 'a', name: 'Broken', updatedAt: TEST_NOW }], {
+          project: broken,
+          images: {},
+        })}
+        autosaver={autosaver}
+      />,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Open' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The project file is damaged and cannot be opened.',
+    )
+    expect(useEditor.getState().history).toBe(null)
+  })
+
+  it('refuses a stored project from a newer version', async () => {
+    const newer = { ...makeProject(), id: 'a', schemaVersion: 99 }
+    render(
+      <StartScreen
+        repo={repoWith([{ id: 'a', name: 'Newer', updatedAt: TEST_NOW }], {
+          project: newer as unknown as Project,
+          images: {},
+        })}
+        autosaver={autosaver}
+      />,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Open' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'This file was made with a newer version of Floorplanning.',
+    )
+    expect(useEditor.getState().history).toBe(null)
+  })
+
+  it('shows an error when the stored project cannot be read', async () => {
+    const repo = repoWith([{ id: 'a', name: 'Unreadable', updatedAt: TEST_NOW }])
+    repo.load = vi.fn(async () => {
+      throw new Error('IndexedDB failed')
+    })
+    render(<StartScreen repo={repo} autosaver={autosaver} />)
+    await userEvent.click(await screen.findByRole('button', { name: 'Open' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The project file is damaged and cannot be opened.',
+    )
+    expect(useEditor.getState().history).toBe(null)
   })
 
   it('shows an error for files that are not project files', async () => {

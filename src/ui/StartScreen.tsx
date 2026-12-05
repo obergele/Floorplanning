@@ -3,7 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { formatDate } from '../i18n/format'
 import { useLanguage } from '../i18n/useLanguage'
 import type { Autosaver } from '../io/autosave'
-import type { ProjectRepo, ProjectSummary } from '../io/projectRepo'
+import type { ProjectRepo, ProjectSummary, StoredProject } from '../io/projectRepo'
+import { loadProjectData } from '../model/migrate'
 import { useEditor } from '../store/editorStore'
 import { LanguageSwitch } from './LanguageSwitch'
 import { openProjectFile, startNewProject } from './projectActions'
@@ -43,8 +44,21 @@ export function StartScreen({ repo, autosaver }: StartScreenProps) {
 
   const openStored = async (id: string) => {
     await autosaver.flush()
-    const stored = await repo.load(id)
-    if (stored) useEditor.getState().openProject(stored.project, stored.images)
+    let stored: StoredProject | null
+    try {
+      stored = await repo.load(id)
+    } catch {
+      setError(t('errors.invalidProject'))
+      return
+    }
+    if (!stored) return
+    // Stored projects get the same checks and migrations as project files.
+    const loaded = loadProjectData(stored.project)
+    if (!loaded.ok) {
+      setError(t(`errors.${loaded.error}`))
+      return
+    }
+    useEditor.getState().openProject(loaded.project, stored.images)
   }
 
   const remove = async (summary: ProjectSummary) => {
