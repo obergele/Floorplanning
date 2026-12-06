@@ -9,6 +9,7 @@ import { placeFurniture } from '../tools/furnitureTool'
 import { CalibrateDialog } from './CalibrateDialog'
 import { CompareView } from './CompareView'
 import { createStoreToolContext } from './editorToolContext'
+import { ExportDialog } from './ExportDialog'
 import { HintBar } from './HintBar'
 import { NewVariantDialog } from './NewVariantDialog'
 import type { ProjectStorage } from './projectActions'
@@ -191,6 +192,7 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
       {dialog?.kind === 'upload' && <UploadDialog />}
       {dialog?.kind === 'calibrate' && <CalibrateDialog p1={dialog.p1} p2={dialog.p2} />}
       {dialog?.kind === 'newVariant' && <NewVariantDialog />}
+      {dialog?.kind === 'export' && <ExportDialog />}
     </div>
   )
 }

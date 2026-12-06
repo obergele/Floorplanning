@@ -391,3 +391,9 @@ describe('Editor comparing plans', () => {
     expect(useEditor.getState().viewport).toEqual(fitBounds(projectBounds(present), size))
   })
 })
+
+it('shows the export dialog from the Export button', () => {
+  render(<Editor {...storage} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Export' }))
+  expect(screen.getByRole('dialog', { name: 'Export plan' })).toBeInTheDocument()
+})

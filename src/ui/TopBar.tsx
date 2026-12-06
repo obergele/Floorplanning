@@ -146,6 +146,7 @@ export function TopBar({
         >
           {t('topbar.compare')}
         </button>
+        <button onClick={() => editor().setDialog({ kind: 'export' })}>{t('topbar.export')}</button>
         <SaveStatusText />
         <button onClick={() => void save()}>{t('topbar.save')}</button>
         <button onClick={() => fileInput.current?.click()}>{t('topbar.open')}</button>

@@ -142,3 +142,11 @@ describe('TopBar Compare button', () => {
     expect(useEditor.getState().compare).toBe(null)
   })
 })
+
+describe('TopBar Export button', () => {
+  it('opens the export dialog', () => {
+    render(<TopBar {...storage} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Export' }))
+    expect(useEditor.getState().dialog).toEqual({ kind: 'export' })
+  })
+})

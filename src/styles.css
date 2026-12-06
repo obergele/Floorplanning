@@ -521,3 +521,17 @@ h3 {
 .legend-area {
   font-variant-numeric: tabular-nums;
 }
+
+/* Radio groups in dialogs */
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.choice legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
