@@ -157,8 +157,8 @@ export const en = {
     dragFurniture: 'Near a wall the item turns its back to the wall. Hold Alt to place it freely.',
     rotateFurniture: 'Turns in steps of 15°. Hold Alt to turn freely.',
     resizeFurniture: 'Drag to resize. The opposite side stays in place.',
-    slideWall:
-      'Drag to slide the wall along the walls at its ends. The rooms on both sides follow it.',
+    dragWall:
+      'Drag to move the wall sideways. Walls attached to it stretch, and the rooms beside it follow.',
     compare: 'Comparing two plans. Drag to move both views. Press Esc to stop comparing.',
   },
   messages: {
