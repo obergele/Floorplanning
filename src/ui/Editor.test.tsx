@@ -1,6 +1,8 @@
-import { act, fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { makeProject, makeWall } from '../model/testing'
+import { variantLayer } from '../model/layers'
+import { makeProject, makeWall, PLAN_ID } from '../model/testing'
 import { fitBounds, projectBounds } from '../render/viewport'
 import { resetEditor, useEditor } from '../store/editorStore'
 import { Editor } from './Editor'
@@ -77,5 +79,38 @@ describe('Editor', () => {
     const next = { ...makeProject({ walls: [makeWall('w1', [50000, 0], [60000, 0])] }), id: 'next' }
     act(() => useEditor.getState().openProject(next, {}))
     expect(useEditor.getState().viewport).toEqual(fitBounds(projectBounds(next), size))
+  })
+
+  it('creates a plan from the "+" button and switches to its tab', async () => {
+    render(<Editor {...storage} />)
+    await userEvent.click(screen.getByRole('button', { name: 'New plan' }))
+    const dialog = screen.getByRole('dialog', { name: 'New plan' })
+    expect(within(dialog).getByLabelText('Name')).toHaveValue('Plan A')
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Create plan' }))
+
+    expect(screen.queryByRole('dialog')).toBe(null)
+    const created = useEditor.getState().history?.present.variants[1]
+    expect(created?.name).toBe('Plan A')
+    expect(useEditor.getState().layer).toEqual(variantLayer(created?.id ?? ''))
+    expect(screen.getByRole('tab', { name: 'Plan A' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('button', { name: 'Room' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Set scale' })).toBe(null)
+  })
+
+  it('draws new walls into the open plan and leaves the structure unchanged', () => {
+    render(<Editor {...storage} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Current' }))
+    expect(useEditor.getState().layer).toEqual(variantLayer(PLAN_ID))
+    fireEvent.click(screen.getByRole('button', { name: 'Wall' }))
+    clickCanvas(100, 100)
+    clickCanvas(3100, 100)
+    const present = useEditor.getState().history?.present
+    expect(present?.base.walls).toEqual([])
+    expect(present?.variants[0].walls).toHaveLength(1)
+    expect(screen.getAllByTestId('wall')).toHaveLength(1)
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Structure' }))
+    expect(screen.queryAllByTestId('wall')).toEqual([])
+    expect(useEditor.getState().tool).toBe('wall')
   })
 })

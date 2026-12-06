@@ -1,7 +1,10 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FileHandleLike } from '../io/fileAccess'
+import { sequentialIds } from '../model/ids'
+import { BASE_LAYER, variantLayer } from '../model/layers'
 import { makeProject } from '../model/testing'
+import { addVariant } from '../model/variants'
 import { resetEditor, useEditor } from '../store/editorStore'
 import { TopBar } from './TopBar'
 
@@ -48,5 +51,34 @@ describe('TopBar', () => {
     )
     save()
     await waitFor(() => expect(picker).toHaveBeenCalledTimes(2))
+  })
+})
+
+describe('TopBar plan tabs', () => {
+  it('shows the structure and one tab per plan, and switches between them', () => {
+    useEditor
+      .getState()
+      .apply((p) => addVariant(p, { id: 'plan-b', name: 'Plan B' }, sequentialIds('c')))
+    render(<TopBar {...storage} />)
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Structure',
+      'Current',
+      'Plan B',
+    ])
+    expect(screen.getByRole('tab', { name: 'Structure' })).toHaveAttribute('aria-selected', 'true')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Plan B' }))
+    expect(useEditor.getState().layer).toEqual(variantLayer('plan-b'))
+    expect(screen.getByRole('tab', { name: 'Plan B' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: 'Structure' })).toHaveAttribute('aria-selected', 'false')
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Structure' }))
+    expect(useEditor.getState().layer).toEqual(BASE_LAYER)
+  })
+
+  it('opens the new plan dialog from the "+" button', () => {
+    render(<TopBar {...storage} />)
+    fireEvent.click(screen.getByRole('button', { name: 'New plan' }))
+    expect(useEditor.getState().dialog).toEqual({ kind: 'newVariant' })
   })
 })

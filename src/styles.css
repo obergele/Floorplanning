@@ -8,6 +8,7 @@
   --muted: #64748b;
   --border: #e2e8f0;
   --danger: #b91c1c;
+  --warning: #b45309;
   font-family:
     system-ui,
     -apple-system,
@@ -183,14 +184,32 @@ h3 {
   font-weight: 600;
   min-width: 200px;
 }
+.tabbar {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
 .tabs {
   display: flex;
   gap: 4px;
-  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+}
+.tab {
+  white-space: nowrap;
 }
 .tab[aria-selected='true'] {
   border-color: var(--accent);
+  background: var(--accent-soft);
   color: var(--accent-strong);
+  font-weight: 600;
+}
+.tab-add {
+  flex: none;
+  padding: 6px 10px;
+  font-weight: 600;
 }
 .topbar-actions {
   display: flex;
@@ -275,6 +294,10 @@ h3 {
 }
 .hint--error {
   color: var(--danger);
+  font-weight: 600;
+}
+.hint--warning {
+  color: var(--warning);
   font-weight: 600;
 }
 .zoom {

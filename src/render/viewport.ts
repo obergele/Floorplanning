@@ -41,6 +41,10 @@ export function zoomAt(v: Viewport, factor: number, s: Point): Viewport {
 
 export function projectBounds(project: Project): Bounds | null {
   const points: Point[] = project.base.walls.flatMap((w) => [w.a, w.b])
+  for (const variant of project.variants) {
+    points.push(...variant.walls.flatMap((w) => [w.a, w.b]))
+    points.push(...variant.rooms.flatMap((r) => r.polygon))
+  }
   if (project.backdrop) points.push(...backdropCorners(project.backdrop))
   if (points.length === 0) return null
   const xs = points.map((p) => p.x)

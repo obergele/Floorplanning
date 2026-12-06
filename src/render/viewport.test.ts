@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { setBackdrop } from '../model/backdrop'
-import { makeProject, makeWall } from '../model/testing'
+import { makeProject, makeRoom, makeWall, withPlan } from '../model/testing'
 import {
   fitBounds,
   modelToScreen,
@@ -60,6 +60,19 @@ describe('viewport', () => {
     )
     expect(projectBounds(project)).toEqual({ minX: -500, minY: 0, maxX: 20000, maxY: 30000 })
     expect(projectBounds(makeProject())).toBe(null)
+  })
+
+  it('counts the walls and rooms of the plans', () => {
+    const walls = withPlan(makeProject(), { walls: [makeWall('n1', [100, 200], [4000, 300])] })
+    expect(projectBounds(walls)).toEqual({ minX: 100, minY: 200, maxX: 4000, maxY: 300 })
+
+    const room = makeRoom('r1', [
+      [0, 0],
+      [9000, 0],
+      [9000, 7000],
+    ])
+    const withRoom = withPlan(walls, { rooms: [room] })
+    expect(projectBounds(withRoom)).toEqual({ minX: 0, minY: 0, maxX: 9000, maxY: 7000 })
   })
 
   it('expresses zoom as a drawing scale', () => {
