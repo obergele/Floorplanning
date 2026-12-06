@@ -144,9 +144,23 @@ export function PlanCanvas(props: PlanCanvasProps) {
     if (e.button === 0) props.onPointerDown(toPointer(e))
   }
 
+  /**
+   * Ends a pan drag, also one whose pointer-up never arrives: after a pointercancel, a lost pointer
+   * capture (e.g. Alt+Tab mid-drag), or a move with no button held. The tool is not involved.
+   */
+  const endPan = () => {
+    if (!panDrag.current) return
+    panDrag.current = null
+    setPanning(false)
+  }
+
   const handlePointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
     const drag = panDrag.current
     if (drag) {
+      if (e.buttons === 0) {
+        endPan()
+        return
+      }
       props.onViewportChange({
         ...drag.viewport,
         panX: drag.viewport.panX + e.clientX - drag.startX,
@@ -159,8 +173,7 @@ export function PlanCanvas(props: PlanCanvasProps) {
 
   const handlePointerUp = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (panDrag.current) {
-      panDrag.current = null
-      setPanning(false)
+      endPan()
       return
     }
     if (e.button === 0) props.onPointerUp(toPointer(e))
@@ -182,6 +195,8 @@ export function PlanCanvas(props: PlanCanvasProps) {
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
+      onPointerCancel={endPan}
+      onLostPointerCapture={endPan}
       onContextMenu={(e) => e.preventDefault()}
     >
       <g transform={`translate(${panX} ${panY}) scale(${zoom})`}>

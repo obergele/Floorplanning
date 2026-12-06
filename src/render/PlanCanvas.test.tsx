@@ -87,8 +87,8 @@ describe('PlanCanvas', () => {
     const onPointerDown = vi.fn()
     renderCanvas({ onViewportChange, onPointerDown })
     const svg = screen.getByTestId('plan-canvas')
-    fireEvent.pointerDown(svg, { clientX: 100, clientY: 100, button: 1 })
-    fireEvent.pointerMove(svg, { clientX: 130, clientY: 90 })
+    fireEvent.pointerDown(svg, { clientX: 100, clientY: 100, button: 1, buttons: 4 })
+    fireEvent.pointerMove(svg, { clientX: 130, clientY: 90, buttons: 4 })
     expect(onPointerDown).not.toHaveBeenCalled()
     expect(onViewportChange).toHaveBeenLastCalledWith({ zoom: 0.1, panX: 80, panY: 10 })
   })
@@ -100,8 +100,8 @@ describe('PlanCanvas', () => {
     const onPointerUp = vi.fn()
     renderCanvas({ handTool: true, onViewportChange, onPointerDown, onPointerMove, onPointerUp })
     const svg = screen.getByTestId('plan-canvas')
-    fireEvent.pointerDown(svg, { clientX: 100, clientY: 100, button: 0 })
-    fireEvent.pointerMove(svg, { clientX: 130, clientY: 90 })
+    fireEvent.pointerDown(svg, { clientX: 100, clientY: 100, button: 0, buttons: 1 })
+    fireEvent.pointerMove(svg, { clientX: 130, clientY: 90, buttons: 1 })
     fireEvent.pointerUp(svg, { clientX: 130, clientY: 90, button: 0 })
     expect(onViewportChange).toHaveBeenLastCalledWith({ zoom: 0.1, panX: 80, panY: 10 })
     expect(onPointerDown).not.toHaveBeenCalled()
@@ -129,9 +129,9 @@ describe('PlanCanvas', () => {
     expect(svg).not.toHaveClass('plan-canvas--grab')
     fireEvent.keyDown(window, { key: ' ', code: 'Space' })
     expect(svg).toHaveClass('plan-canvas--grab')
-    fireEvent.pointerDown(svg, { clientX: 100, clientY: 100, button: 0 })
+    fireEvent.pointerDown(svg, { clientX: 100, clientY: 100, button: 0, buttons: 1 })
     expect(svg).toHaveClass('plan-canvas--grabbing')
-    fireEvent.pointerMove(svg, { clientX: 130, clientY: 90 })
+    fireEvent.pointerMove(svg, { clientX: 130, clientY: 90, buttons: 1 })
     expect(onViewportChange).toHaveBeenLastCalledWith({ zoom: 0.1, panX: 80, panY: 10 })
     fireEvent.pointerUp(svg, { clientX: 130, clientY: 90, button: 0 })
     expect(svg).toHaveClass('plan-canvas--grab')
@@ -148,6 +148,42 @@ describe('PlanCanvas', () => {
     fireEvent.pointerUp(svg, { clientX: 100, clientY: 100, button: 1 })
     expect(svg).not.toHaveClass('plan-canvas--grabbing')
     expect(svg).not.toHaveClass('plan-canvas--grab')
+  })
+
+  describe('ends a pan whose release it cannot see', () => {
+    /** Starts a Hand-tool pan and moves the view once. */
+    function startPan() {
+      const onViewportChange = vi.fn()
+      const onPointerUp = vi.fn()
+      renderCanvas({ handTool: true, onViewportChange, onPointerUp })
+      const svg = screen.getByTestId('plan-canvas')
+      fireEvent.pointerDown(svg, { clientX: 100, clientY: 100, button: 0, buttons: 1 })
+      fireEvent.pointerMove(svg, { clientX: 130, clientY: 90, buttons: 1 })
+      expect(onViewportChange).toHaveBeenCalledTimes(1)
+      expect(svg).toHaveClass('plan-canvas--grabbing')
+      return { svg, onViewportChange, onPointerUp }
+    }
+
+    it.each([
+      ['pointercancel', fireEvent.pointerCancel],
+      ['lostpointercapture', fireEvent.lostPointerCapture],
+    ])('on %s, without telling the tool', (_, end) => {
+      const { svg, onViewportChange, onPointerUp } = startPan()
+      end(svg)
+      expect(svg).not.toHaveClass('plan-canvas--grabbing')
+      expect(svg).toHaveClass('plan-canvas--grab')
+      fireEvent.pointerMove(svg, { clientX: 160, clientY: 80, buttons: 1 })
+      expect(onViewportChange).toHaveBeenCalledTimes(1)
+      expect(onPointerUp).not.toHaveBeenCalled()
+    })
+
+    it('on a move with no button held', () => {
+      const { svg, onViewportChange } = startPan()
+      fireEvent.pointerMove(svg, { clientX: 160, clientY: 80, buttons: 0 })
+      expect(svg).not.toHaveClass('plan-canvas--grabbing')
+      fireEvent.pointerMove(svg, { clientX: 190, clientY: 70, buttons: 0 })
+      expect(onViewportChange).toHaveBeenCalledTimes(1)
+    })
   })
 
   it('ignores Space typed into a text field, and forgets it when the window loses focus', () => {

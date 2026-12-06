@@ -15,8 +15,14 @@ const storage = { repo: { list: async () => [] }, autosaver: { flush: async () =
 
 const walls = () => useEditor.getState().history?.present.base.walls ?? []
 
-const pointer = (type: 'pointerDown' | 'pointerMove' | 'pointerUp', x: number, y: number) =>
-  fireEvent[type](screen.getByTestId('plan-canvas'), { clientX: x, clientY: y, button: 0 })
+/** `buttons: 1` holds the left button down during a move, as in a drag. */
+const pointer = (
+  type: 'pointerDown' | 'pointerMove' | 'pointerUp',
+  x: number,
+  y: number,
+  buttons = 0,
+) =>
+  fireEvent[type](screen.getByTestId('plan-canvas'), { clientX: x, clientY: y, button: 0, buttons })
 
 const clickCanvas = (x: number, y: number) => {
   pointer('pointerMove', x, y)
@@ -97,8 +103,8 @@ describe('Editor', () => {
   it('moves the view with the Hand tool and draws nothing', () => {
     render(<Editor {...storage} />)
     fireEvent.click(screen.getByRole('button', { name: 'Move view' }))
-    pointer('pointerDown', 100, 100)
-    pointer('pointerMove', 130, 90)
+    pointer('pointerDown', 100, 100, 1)
+    pointer('pointerMove', 130, 90, 1)
     pointer('pointerUp', 130, 90)
     expect(useEditor.getState().viewport).toEqual({ zoom: 1, panX: 30, panY: -10 })
     expect(useEditor.getState().history?.past).toEqual([])
