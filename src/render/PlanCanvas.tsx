@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import {
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent as ReactDragEvent,
+  type PointerEvent as ReactPointerEvent,
+} from 'react'
+import { FURNITURE_DRAG_TYPE } from '../catalog/furniture'
 import { useTranslation } from 'react-i18next'
 import { findVariant, resolvePlan, type LayerRef } from '../model/layers'
 import type { Point, Project, Unit } from '../model/types'
@@ -37,6 +44,8 @@ export interface PlanCanvasProps {
   onPointerMove(pointer: CanvasPointer): void
   onPointerUp(pointer: CanvasPointer): void
   onResize(size: Size): void
+  /** An item from the furniture library was dropped on the canvas. Without it, no drops. */
+  onDropFurniture?(catalogId: string, pointer: CanvasPointer): void
 }
 
 interface PanDrag {
@@ -121,7 +130,13 @@ export function PlanCanvas(props: PlanCanvasProps) {
   /** With the Hand tool or with Space held, a left-drag moves the view. */
   const leftDragPans = spaceHeld || props.handTool === true
 
-  const toPointer = (e: ReactPointerEvent<SVGSVGElement>): CanvasPointer => {
+  const toPointer = (e: {
+    currentTarget: Element
+    clientX: number
+    clientY: number
+    shiftKey: boolean
+    altKey: boolean
+  }): CanvasPointer => {
     const rect = e.currentTarget.getBoundingClientRect()
     return {
       point: screenToModel(props.viewport, { x: e.clientX - rect.left, y: e.clientY - rect.top }),
@@ -180,6 +195,20 @@ export function PlanCanvas(props: PlanCanvasProps) {
     if (e.button === 0) props.onPointerUp(toPointer(e))
   }
 
+  /** Accepts only items from the furniture library, and only when someone takes them. */
+  const handleDragOver = (e: ReactDragEvent<SVGSVGElement>) => {
+    if (!props.onDropFurniture || !e.dataTransfer.types.includes(FURNITURE_DRAG_TYPE)) return
+    e.preventDefault()
+    e.dataTransfer.dropEffect = 'copy'
+  }
+
+  const handleDrop = (e: ReactDragEvent<SVGSVGElement>) => {
+    const catalogId = e.dataTransfer.getData(FURNITURE_DRAG_TYPE)
+    if (!props.onDropFurniture || !catalogId) return
+    e.preventDefault()
+    props.onDropFurniture(catalogId, toPointer(e))
+  }
+
   const { zoom, panX, panY } = props.viewport
   const cursor = panning ? ' plan-canvas--grabbing' : leftDragPans ? ' plan-canvas--grab' : ''
   const selected = new Set(props.selection)
@@ -198,6 +227,8 @@ export function PlanCanvas(props: PlanCanvasProps) {
       onPointerUp={handlePointerUp}
       onPointerCancel={endPan}
       onLostPointerCapture={endPan}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
       onContextMenu={(e) => e.preventDefault()}
     >
       <g transform={`translate(${panX} ${panY}) scale(${zoom})`}>

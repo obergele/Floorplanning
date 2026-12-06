@@ -4,6 +4,7 @@ import { PlanCanvas, type CanvasPointer } from '../render/PlanCanvas'
 import { fitBounds, projectBounds, type Size } from '../render/viewport'
 import { selectRenderedProject, useEditor } from '../store/editorStore'
 import { createTool } from '../tools/createTool'
+import { placeFurniture } from '../tools/furnitureTool'
 import { CalibrateDialog } from './CalibrateDialog'
 import { createStoreToolContext } from './editorToolContext'
 import { HintBar } from './HintBar'
@@ -143,6 +144,14 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
             onPointerMove={forward((p) => tool.pointerMove(p, ctx))}
             onPointerUp={forward((p) => tool.pointerUp(p, ctx))}
             onResize={setSize}
+            onDropFurniture={
+              layer.kind === 'variant'
+                ? (catalogId, p) => {
+                    placeFurniture(ctx, catalogId, p.point, 0, p.altKey)
+                    rerender()
+                  }
+                : undefined
+            }
           />
         </div>
         <PropertiesPanel />

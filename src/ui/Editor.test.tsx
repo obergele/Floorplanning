@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FURNITURE_DRAG_TYPE } from '../catalog/furniture'
 import { setBackdrop } from '../model/backdrop'
 import { sequentialIds } from '../model/ids'
 import { variantLayer } from '../model/layers'
@@ -28,6 +29,23 @@ const clickCanvas = (x: number, y: number) => {
   pointer('pointerMove', x, y)
   pointer('pointerDown', x, y)
   pointer('pointerUp', x, y)
+}
+
+/**
+ * A drag event as a browser sends it. jsdom has no DragEvent or DataTransfer, so this is a mouse
+ * event with a stand-in for dataTransfer.
+ */
+function dragEvent(type: 'dragover' | 'drop', catalogId: string | null, x: number, y: number) {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y })
+  Object.defineProperty(event, 'dataTransfer', {
+    value: {
+      types: catalogId === null ? ['text/plain'] : [FURNITURE_DRAG_TYPE],
+      getData: (format: string) => (format === FURNITURE_DRAG_TYPE ? (catalogId ?? '') : ''),
+      dropEffect: 'none',
+      files: [],
+    },
+  })
+  return event
 }
 
 /** jsdom has no layout; report a fixed canvas size so the editor can fit the view. */
@@ -242,5 +260,42 @@ describe('Editor', () => {
         'Click inside a space enclosed by walls to make it a room.',
       )
     })
+  })
+})
+
+describe('Editor furnishing', () => {
+  const furniture = () => useEditor.getState().history?.present.variants[0].furniture ?? []
+
+  it('places the armed library item with a click on the plan', () => {
+    render(<Editor {...storage} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Current' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Furniture' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Sofa/ }))
+    clickCanvas(3000, 3000)
+    expect(furniture()).toMatchObject([
+      {
+        catalogId: 'sofa',
+        position: { x: 3000, y: 3000 },
+        rotationDeg: 0,
+        width: 2000,
+        depth: 900,
+      },
+    ])
+    expect(screen.getAllByTestId('furniture')).toHaveLength(1)
+    expect(screen.getByText('1 furniture item selected')).toBeInTheDocument()
+  })
+
+  it('places an item dropped from the library and selects it', () => {
+    render(<Editor {...storage} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Current' }))
+    fireEvent(screen.getByTestId('plan-canvas'), dragEvent('drop', 'chair', 500, 400))
+    expect(furniture()).toMatchObject([{ catalogId: 'chair', position: { x: 500, y: 400 } }])
+    expect(useEditor.getState().selection).toEqual([furniture()[0].id])
+  })
+
+  it('takes no drops in the Structure tab', () => {
+    render(<Editor {...storage} />)
+    fireEvent(screen.getByTestId('plan-canvas'), dragEvent('drop', 'chair', 500, 400))
+    expect(furniture()).toEqual([])
   })
 })

@@ -2,9 +2,18 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { roomArea } from '../model/areas'
+import { updateFurniture } from '../model/furniture'
 import { sequentialIds } from '../model/ids'
 import { BASE_LAYER, variantLayer } from '../model/layers'
-import { makeOpening, makeProject, makeRoom, makeWall, PLAN_ID, withPlan } from '../model/testing'
+import {
+  makeFurniture,
+  makeOpening,
+  makeProject,
+  makeRoom,
+  makeWall,
+  PLAN_ID,
+  withPlan,
+} from '../model/testing'
 import type { Variant } from '../model/types'
 import { UNIT_COLORS } from '../model/units'
 import { addVariant } from '../model/variants'
@@ -420,5 +429,87 @@ describe('PropertiesPanel in a plan tab', () => {
     await userEvent.clear(height)
     await userEvent.type(height, '2800{Enter}')
     expect(plan().walls[0].height).toBe(2800)
+  })
+})
+
+describe('PropertiesPanel with furniture', () => {
+  beforeEach(() => {
+    resetEditor()
+    useEditor.getState().openProject(
+      withPlan(makeProject(), {
+        furniture: [
+          makeFurniture('f1', [1000, 1000]),
+          makeFurniture('f2', [3000, 1000], { catalogId: 'chair', width: 450, depth: 500 }),
+        ],
+      }),
+      {},
+    )
+    useEditor.getState().setLayer(variantLayer(PLAN_ID))
+  })
+
+  const furniture = () => present().variants[0].furniture
+
+  it('shows the library with the Furniture tool, and arms an item with a click', async () => {
+    useEditor.getState().setTool('furniture')
+    render(<PropertiesPanel />)
+    expect(screen.getByRole('heading', { name: 'Furniture library' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Bathroom and sauna' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Apartments' })).toBe(null)
+    const bed = screen.getByRole('button', { name: /^Double bed/ })
+    expect(bed).toHaveAccessibleName('Double bed 1,600 × 2,000 mm')
+    expect(bed).toHaveAttribute('aria-pressed', 'false')
+    expect(bed).toHaveAttribute('draggable', 'true')
+    await userEvent.click(bed)
+    expect(useEditor.getState().armedFurniture).toBe('doubleBed')
+    expect(bed).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(bed)
+    expect(useEditor.getState().armedFurniture).toBe(null)
+  })
+
+  it('shows the library and the placed item together with the Furniture tool', () => {
+    useEditor.getState().setTool('furniture')
+    useEditor.getState().setSelection(['f1'])
+    render(<PropertiesPanel />)
+    expect(screen.getByRole('heading', { name: 'Furniture library' })).toBeInTheDocument()
+    expect(screen.getByText('1 furniture item selected')).toBeInTheDocument()
+  })
+
+  it("edits the selected item's label, size, and rotation", async () => {
+    useEditor.getState().setSelection(['f1'])
+    render(<PropertiesPanel />)
+    expect(screen.getByText('1 furniture item selected')).toBeInTheDocument()
+    expect(screen.getByLabelText('Type')).toHaveTextContent('Single bed')
+    await userEvent.type(screen.getByLabelText('Label'), 'Guest bed{Enter}')
+    expect(furniture()[0].label).toBe('Guest bed')
+    const width = screen.getByLabelText('Width (mm)')
+    await userEvent.clear(width)
+    await userEvent.type(width, '1200{Enter}')
+    expect(furniture()[0].width).toBe(1200)
+    const rotation = screen.getByLabelText('Rotation (°)')
+    await userEvent.clear(rotation)
+    await userEvent.type(rotation, '45{Enter}')
+    expect(furniture()[0].rotationDeg).toBe(45)
+    await userEvent.click(screen.getByRole('button', { name: 'Turn 90°' }))
+    expect(furniture()[0].rotationDeg).toBe(135)
+  })
+
+  it('removes the label when the field is cleared', async () => {
+    useEditor.getState().apply((p) => updateFurniture(p, PLAN_ID, ['f1'], { label: 'Old' }))
+    useEditor.getState().setSelection(['f1'])
+    render(<PropertiesPanel />)
+    await userEvent.clear(screen.getByLabelText('Label'))
+    await userEvent.tab()
+    expect('label' in furniture()[0]).toBe(false)
+  })
+
+  it('shows differing values as mixed for several items, and deletes them', async () => {
+    useEditor.getState().setSelection(['f1', 'f2'])
+    render(<PropertiesPanel />)
+    expect(screen.getByText('2 furniture items selected')).toBeInTheDocument()
+    expect(screen.getByLabelText('Width (mm)')).toHaveAttribute('placeholder', 'Mixed')
+    expect(screen.queryByLabelText('Label')).toBe(null)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(furniture()).toEqual([])
+    expect(useEditor.getState().selection).toEqual([])
   })
 })

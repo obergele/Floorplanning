@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { FURNITURE_DRAG_TYPE } from '../catalog/furniture'
 import { pointInPolygon } from '../geometry/polygon'
 import { BASE_LAYER, variantLayer } from '../model/layers'
 import {
@@ -375,5 +376,51 @@ describe('PlanCanvas', () => {
     expect(container.querySelector('.furniture-item--ghost')).not.toBe(null)
     expect(container.querySelector('.overlay-rotate-handle')).toHaveAttribute('cy', '240')
     expect(container.querySelector('.overlay-rotate-stem')).toHaveAttribute('y2', '240')
+  })
+})
+
+/**
+ * A drag event as a browser sends it. jsdom has no DragEvent or DataTransfer, so this is a mouse
+ * event with a stand-in for dataTransfer.
+ */
+function dragEvent(type: 'dragover' | 'drop', catalogId: string | null, x: number, y: number) {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y })
+  Object.defineProperty(event, 'dataTransfer', {
+    value: {
+      types: catalogId === null ? ['text/plain'] : [FURNITURE_DRAG_TYPE],
+      getData: (format: string) => (format === FURNITURE_DRAG_TYPE ? (catalogId ?? '') : ''),
+      dropEffect: 'none',
+      files: [],
+    },
+  })
+  return event
+}
+
+describe('PlanCanvas drop target', () => {
+  it('reports an item dropped from the furniture library at its plan position', () => {
+    const onDropFurniture = vi.fn()
+    renderCanvas({ onDropFurniture })
+    const svg = screen.getByTestId('plan-canvas')
+    // Returning false means the canvas accepted the drag by preventing the default.
+    expect(fireEvent(svg, dragEvent('dragover', 'doubleBed', 150, 120))).toBe(false)
+    fireEvent(svg, dragEvent('drop', 'doubleBed', 150, 120))
+    expect(onDropFurniture).toHaveBeenCalledWith('doubleBed', {
+      point: { x: 1000, y: 1000 },
+      shiftKey: false,
+      altKey: false,
+    })
+  })
+
+  it('refuses other drags, and every drag without a handler', () => {
+    const onDropFurniture = vi.fn()
+    const { unmount } = renderCanvas({ onDropFurniture })
+    expect(fireEvent(screen.getByTestId('plan-canvas'), dragEvent('dragover', null, 0, 0))).toBe(
+      true,
+    )
+    unmount()
+    renderCanvas()
+    expect(fireEvent(screen.getByTestId('plan-canvas'), dragEvent('dragover', 'sofa', 0, 0))).toBe(
+      true,
+    )
   })
 })
