@@ -264,6 +264,9 @@ tab per variant. In the Structure tab, wall and opening tools edit the base. In
 a variant tab, they add new construction to that variant, and the demolish,
 room, apartment, and furniture tools become available.
 
+A **Rotate 90°** button in the top bar turns the whole drawing (scan, walls,
+and rooms in every plan) 90° clockwise as one undoable step.
+
 ### Guided workflow
 
 A new project walks the user through these steps. Afterwards, each step is a

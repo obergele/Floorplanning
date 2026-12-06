@@ -28,6 +28,8 @@ export const en = {
     close: 'Close project',
     undo: 'Undo',
     redo: 'Redo',
+    rotate: 'Rotate 90°',
+    rotateTitle: 'Rotate the drawing 90° clockwise',
   },
   save: {
     saving: 'Saving…',

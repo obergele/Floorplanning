@@ -111,7 +111,14 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
 
   return (
     <div className="editor">
-      <TopBar repo={repo} autosaver={autosaver} />
+      <TopBar
+        repo={repo}
+        autosaver={autosaver}
+        onRotated={(rotated) => {
+          // A wide drawing turned tall would otherwise run off the screen.
+          if (hasSize) useEditor.getState().setViewport(fitBounds(projectBounds(rotated), size))
+        }}
+      />
       <SaveBanner />
       <div className="editor-body">
         <Toolbar />

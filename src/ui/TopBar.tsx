@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import type { FileHandleLike } from '../io/fileAccess'
 import { BASE_LAYER, variantLayer, type LayerRef } from '../model/layers'
 import { updateProjectSettings } from '../model/project'
+import { rotateProjectClockwise, rotationCentre } from '../model/rotation'
+import type { Project } from '../model/types'
 import { useEditor } from '../store/editorStore'
 import { canRedo, canUndo } from '../store/history'
 import { LanguageSwitch } from './LanguageSwitch'
@@ -35,7 +37,12 @@ function LayerTab({ label, layer, open }: { label: string; layer: LayerRef; open
   )
 }
 
-export function TopBar({ repo, autosaver }: ProjectStorage) {
+/** `onRotated` is told about the turned project, so the editor can fit the view to it. */
+export function TopBar({
+  repo,
+  autosaver,
+  onRotated,
+}: ProjectStorage & { onRotated?: (rotated: Project) => void }) {
   const { t } = useTranslation()
   const project = useEditor((s) => s.history?.present)
   const layer = useEditor((s) => s.layer)
@@ -112,6 +119,17 @@ export function TopBar({ repo, autosaver }: ProjectStorage) {
         </button>
         <button onClick={() => editor().redo()} disabled={!redoable}>
           {t('topbar.redo')}
+        </button>
+        <button
+          onClick={() => {
+            editor().apply(rotateProjectClockwise)
+            const rotated = editor().history?.present
+            if (rotated) onRotated?.(rotated)
+          }}
+          disabled={rotationCentre(project) === null}
+          title={t('topbar.rotateTitle')}
+        >
+          {t('topbar.rotate')}
         </button>
         <SaveStatusText />
         <button onClick={() => void save()}>{t('topbar.save')}</button>

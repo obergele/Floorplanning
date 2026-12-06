@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FileHandleLike } from '../io/fileAccess'
 import { sequentialIds } from '../model/ids'
 import { BASE_LAYER, variantLayer } from '../model/layers'
-import { makeProject } from '../model/testing'
+import { makeProject, makeWall, PLAN_ID } from '../model/testing'
 import { addVariant } from '../model/variants'
 import { resetEditor, useEditor } from '../store/editorStore'
 import { TopBar } from './TopBar'
@@ -80,5 +80,39 @@ describe('TopBar plan tabs', () => {
     render(<TopBar {...storage} />)
     fireEvent.click(screen.getByRole('button', { name: 'New plan' }))
     expect(useEditor.getState().dialog).toEqual({ kind: 'newVariant' })
+  })
+})
+
+describe('TopBar rotate button', () => {
+  const walls = () => useEditor.getState().history?.present.base.walls ?? []
+
+  it('is offered once there is something to turn', () => {
+    render(<TopBar {...storage} />)
+    const rotate = screen.getByRole('button', { name: 'Rotate 90°' })
+    expect(rotate).toHaveAttribute('title', 'Rotate the drawing 90° clockwise')
+    expect(rotate).toBeDisabled()
+    act(() =>
+      useEditor
+        .getState()
+        .update((p) => ({ ...p, base: { ...p.base, walls: [makeWall('w1', [0, 0], [4000, 0])] } })),
+    )
+    expect(rotate).toBeEnabled()
+  })
+
+  it('turns the whole drawing clockwise in one undoable step, also in a plan tab', () => {
+    useEditor
+      .getState()
+      .openProject(makeProject({ walls: [makeWall('w1', [0, 0], [4000, 0])] }), {})
+    useEditor.getState().setLayer(variantLayer(PLAN_ID))
+    render(<TopBar {...storage} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rotate 90°' }))
+    // Around the wall's midpoint (2000, 0): the level wall now runs down the screen.
+    expect(walls()[0]).toMatchObject({ a: { x: 2000, y: -2000 }, b: { x: 2000, y: 2000 } })
+    expect(useEditor.getState().history?.past).toHaveLength(1)
+    expect(useEditor.getState().layer).toEqual(variantLayer(PLAN_ID))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(walls()[0]).toMatchObject({ a: { x: 0, y: 0 }, b: { x: 4000, y: 0 } })
   })
 })

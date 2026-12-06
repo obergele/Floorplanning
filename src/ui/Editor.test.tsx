@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { setBackdrop } from '../model/backdrop'
 import { variantLayer } from '../model/layers'
 import { makeProject, makeWall, PLAN_ID } from '../model/testing'
 import { fitBounds, projectBounds } from '../render/viewport'
@@ -19,6 +20,23 @@ const clickCanvas = (x: number, y: number) => {
   pointer('pointerMove', x, y)
   pointer('pointerDown', x, y)
   pointer('pointerUp', x, y)
+}
+
+/** jsdom has no layout; report a fixed canvas size so the editor can fit the view. */
+function reportCanvasSize(size: { width: number; height: number }) {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      report: ResizeObserverCallback
+      constructor(report: ResizeObserverCallback) {
+        this.report = report
+      }
+      observe() {
+        this.report([{ contentRect: size } as ResizeObserverEntry], this as never)
+      }
+      disconnect() {}
+    },
+  )
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -87,24 +105,56 @@ describe('Editor', () => {
 
   it('fits the view to a newly opened project, also when neither has a scan', () => {
     const size = { width: 800, height: 600 }
-    // jsdom has no layout; report a fixed canvas size so the editor can fit the view.
-    vi.stubGlobal(
-      'ResizeObserver',
-      class {
-        report: ResizeObserverCallback
-        constructor(report: ResizeObserverCallback) {
-          this.report = report
-        }
-        observe() {
-          this.report([{ contentRect: size } as ResizeObserverEntry], this as never)
-        }
-        disconnect() {}
-      },
-    )
+    reportCanvasSize(size)
     render(<Editor {...storage} />)
     const next = { ...makeProject({ walls: [makeWall('w1', [50000, 0], [60000, 0])] }), id: 'next' }
     act(() => useEditor.getState().openProject(next, {}))
     expect(useEditor.getState().viewport).toEqual(fitBounds(projectBounds(next), size))
+  })
+
+  describe('Rotate 90°', () => {
+    const size = { width: 800, height: 600 }
+    const wide = () =>
+      makeProject({
+        walls: [makeWall('w1', [0, 0], [20000, 0]), makeWall('w2', [20000, 0], [20000, 2000])],
+      })
+
+    it('refits the view to the turned drawing and undoes in one step', () => {
+      const original = wide()
+      useEditor.getState().openProject(original, {})
+      reportCanvasSize(size)
+      render(<Editor {...storage} />)
+      act(() => useEditor.getState().setViewport({ zoom: 0.5, panX: 10, panY: 20 }))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Rotate 90°' }))
+      const rotated = useEditor.getState().history?.present
+      if (!rotated) throw new Error('no project')
+      expect(rotated.base.walls[0].a).not.toEqual(original.base.walls[0].a)
+      expect(useEditor.getState().viewport).toEqual(fitBounds(projectBounds(rotated), size))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+      expect(useEditor.getState().history?.present.base).toEqual(original.base)
+      expect(useEditor.getState().history?.past).toHaveLength(0)
+    })
+
+    it('refits also when the drawing has a scan', () => {
+      const scanned = setBackdrop(wide(), {
+        imageId: 'img1',
+        widthPx: 2000,
+        heightPx: 1000,
+        source: { kind: 'image' },
+      })
+      useEditor.getState().openProject(scanned, {})
+      reportCanvasSize(size)
+      render(<Editor {...storage} />)
+      act(() => useEditor.getState().setViewport({ zoom: 0.5, panX: 10, panY: 20 }))
+
+      fireEvent.click(screen.getByRole('button', { name: 'Rotate 90°' }))
+      const rotated = useEditor.getState().history?.present
+      if (!rotated) throw new Error('no project')
+      expect(rotated.backdrop?.rotationDeg).toBe(90)
+      expect(useEditor.getState().viewport).toEqual(fitBounds(projectBounds(rotated), size))
+    })
   })
 
   it('creates a plan from the "+" button and switches to its tab', async () => {

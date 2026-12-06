@@ -31,6 +31,8 @@ export const fi: Messages = {
     close: 'Sulje projekti',
     undo: 'Kumoa',
     redo: 'Tee uudelleen',
+    rotate: 'Kierrä 90°',
+    rotateTitle: 'Kierrä piirustusta 90° myötäpäivään',
   },
   save: {
     saving: 'Tallennetaan…',
