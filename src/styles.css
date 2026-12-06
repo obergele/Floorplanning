@@ -467,3 +467,57 @@ h3 {
 .library-size {
   font-size: 12px;
 }
+
+/* Comparing two plans */
+.editor-body--compare {
+  grid-template-columns: minmax(0, 1fr);
+}
+.compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  min-height: 0;
+  background: var(--border);
+}
+.compare-column {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  min-height: 0;
+  padding: 8px 12px;
+  background: var(--panel);
+}
+.compare-picker {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+.compare-canvas {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.plan-legend {
+  display: grid;
+  gap: 6px;
+}
+.legend-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.legend-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+.legend-name {
+  font-weight: 600;
+}
+.legend-area {
+  font-variant-numeric: tabular-nums;
+}

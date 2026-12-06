@@ -116,3 +116,29 @@ describe('TopBar rotate button', () => {
     expect(walls()[0]).toMatchObject({ a: { x: 0, y: 0 }, b: { x: 4000, y: 0 } })
   })
 })
+
+describe('TopBar Compare button', () => {
+  it('is disabled while there is one plan, and says why', () => {
+    render(<TopBar {...storage} />)
+    const button = screen.getByRole('button', { name: 'Compare' })
+    expect(button).toBeDisabled()
+    expect(button).toHaveAttribute('title', 'Add a second plan to compare plans')
+  })
+
+  it('starts and ends a comparison of the open plan and the next one', () => {
+    useEditor
+      .getState()
+      .apply((p) => addVariant(p, { id: 'plan-b', name: 'Plan B' }, sequentialIds('c')))
+    useEditor.getState().setLayer(variantLayer('plan-b'))
+    render(<TopBar {...storage} />)
+    const button = screen.getByRole('button', { name: 'Compare' })
+    expect(button).toHaveAttribute('title', 'Show two plans side by side')
+    fireEvent.click(button)
+    expect(useEditor.getState().compare).toEqual({ left: 'plan-b', right: PLAN_ID })
+    expect(button).toHaveAttribute('aria-pressed', 'true')
+    // No tab is open while comparing, so a click on any tab opens it.
+    expect(screen.getByRole('tab', { name: 'Plan B' })).toHaveAttribute('aria-selected', 'false')
+    fireEvent.click(button)
+    expect(useEditor.getState().compare).toBe(null)
+  })
+})

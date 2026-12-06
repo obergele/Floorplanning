@@ -5,7 +5,7 @@ import { BASE_LAYER, variantLayer, type LayerRef } from '../model/layers'
 import { updateProjectSettings } from '../model/project'
 import { rotateProjectClockwise, rotationCentre } from '../model/rotation'
 import type { Project } from '../model/types'
-import { useEditor } from '../store/editorStore'
+import { defaultComparison, useEditor } from '../store/editorStore'
 import { canRedo, canUndo } from '../store/history'
 import { LanguageSwitch } from './LanguageSwitch'
 import { openProjectFile, saveProjectFile, type ProjectStorage } from './projectActions'
@@ -21,7 +21,8 @@ const sameLayer = (a: LayerRef, b: LayerRef): boolean =>
   a.kind === 'base' ? b.kind === 'base' : b.kind === 'variant' && a.variantId === b.variantId
 
 function LayerTab({ label, layer, open }: { label: string; layer: LayerRef; open: LayerRef }) {
-  const selected = sameLayer(layer, open)
+  const comparing = useEditor((s) => s.compare !== null)
+  const selected = !comparing && sameLayer(layer, open)
   return (
     <button
       className="tab"
@@ -46,6 +47,7 @@ export function TopBar({
   const { t } = useTranslation()
   const project = useEditor((s) => s.history?.present)
   const layer = useEditor((s) => s.layer)
+  const comparing = useEditor((s) => s.compare !== null)
   const undoable = useEditor((s) => (s.history ? canUndo(s.history) : false))
   const redoable = useEditor((s) => (s.history ? canRedo(s.history) : false))
   const fileHandle = useRef<FileHandleLike | null>(null)
@@ -58,6 +60,7 @@ export function TopBar({
 
   if (!project) return null
   const editor = useEditor.getState
+  const comparison = defaultComparison(project, layer)
 
   const rename = (value: string) => {
     if (value.trim() && value.trim() !== project.name) {
@@ -130,6 +133,18 @@ export function TopBar({
           title={t('topbar.rotateTitle')}
         >
           {t('topbar.rotate')}
+        </button>
+        <button
+          aria-pressed={comparing}
+          disabled={!comparing && comparison === null}
+          title={
+            !comparing && comparison === null
+              ? t('topbar.compareNeedsTwo')
+              : t('topbar.compareTitle')
+          }
+          onClick={() => editor().setCompare(comparing ? null : comparison)}
+        >
+          {t('topbar.compare')}
         </button>
         <SaveStatusText />
         <button onClick={() => void save()}>{t('topbar.save')}</button>

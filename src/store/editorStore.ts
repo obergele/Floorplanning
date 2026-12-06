@@ -14,6 +14,29 @@ import {
   type Viewport,
 } from './types'
 
+/** Two plans shown side by side, by id. */
+export interface Comparison {
+  left: string
+  right: string
+}
+
+const comparisonExists = (project: Project, compare: Comparison): boolean =>
+  findVariant(project, compare.left) !== undefined &&
+  findVariant(project, compare.right) !== undefined
+
+/**
+ * What the Compare button shows: the open plan (from the Structure tab, the first plan) on the
+ * left and the first other plan on the right. Null while the project has fewer than two plans.
+ */
+export function defaultComparison(project: Project, layer: LayerRef): Comparison | null {
+  const open =
+    layer.kind === 'variant' && findVariant(project, layer.variantId)
+      ? layer.variantId
+      : project.variants[0]?.id
+  const other = project.variants.find((v) => v.id !== open)
+  return open !== undefined && other ? { left: open, right: other.id } : null
+}
+
 export interface EditorState {
   history: History<Project> | null
   /** Image blobs by imageId. Kept out of the project so the project stays plain JSON. */
@@ -33,6 +56,8 @@ export interface EditorState {
   activeUnitId: string | null
   /** The library item the Furniture tool places, by catalog id. */
   armedFurniture: string | null
+  /** Two plans shown side by side instead of the editor; null while editing. */
+  compare: Comparison | null
 }
 
 export interface EditorActions {
@@ -54,6 +79,7 @@ export interface EditorActions {
   setLayer(layer: LayerRef): void
   setActiveUnit(unitId: string | null): void
   armFurniture(catalogId: string | null): void
+  setCompare(compare: Comparison | null): void
 }
 
 export const initialEditorState: EditorState = {
@@ -70,6 +96,7 @@ export const initialEditorState: EditorState = {
   layer: BASE_LAYER,
   activeUnitId: null,
   armedFurniture: null,
+  compare: null,
 }
 
 function pruneSelection(selection: string[], project: Project): string[] {
@@ -82,7 +109,7 @@ function pruneSelection(selection: string[], project: Project): string[] {
 const toolFor = (layer: LayerRef, tool: ToolId): ToolId =>
   toolsForLayer(layer).includes(tool) ? tool : 'select'
 
-type Followed = Pick<EditorState, 'selection' | 'layer' | 'activeUnitId' | 'tool'>
+type Followed = Pick<EditorState, 'selection' | 'layer' | 'activeUnitId' | 'tool' | 'compare'>
 
 /** Editor state that must follow the project when it changes: stale ids, a deleted plan or apartment. */
 function followProject(state: EditorState, project: Project): Followed {
@@ -95,6 +122,7 @@ function followProject(state: EditorState, project: Project): Followed {
     layer,
     activeUnitId: unitExists ? unitId : null,
     tool: toolFor(layer, state.tool),
+    compare: state.compare && comparisonExists(project, state.compare) ? state.compare : null,
   }
 }
 
@@ -158,12 +186,26 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   setLayer: (layer) => {
     const { history, tool } = get()
     if (!history || !layerExists(history.present, layer)) return
-    set({ layer, selection: [], preview: null, activeUnitId: null, tool: toolFor(layer, tool) })
+    set({
+      layer,
+      selection: [],
+      preview: null,
+      activeUnitId: null,
+      tool: toolFor(layer, tool),
+      compare: null,
+    })
   },
 
   setActiveUnit: (activeUnitId) => set({ activeUnitId }),
 
   armFurniture: (armedFurniture) => set({ armedFurniture }),
+
+  setCompare: (compare) => {
+    const { history } = get()
+    if (!history) return
+    if (compare && !comparisonExists(history.present, compare)) return
+    set({ compare, selection: [], preview: null })
+  },
 }))
 
 export const selectRenderedProject = (s: EditorState): Project | null =>

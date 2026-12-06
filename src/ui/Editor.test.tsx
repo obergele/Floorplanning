@@ -5,7 +5,7 @@ import { FURNITURE_DRAG_TYPE } from '../catalog/furniture'
 import { setBackdrop } from '../model/backdrop'
 import { sequentialIds } from '../model/ids'
 import { variantLayer } from '../model/layers'
-import { makeProject, makeWall, PLAN_ID } from '../model/testing'
+import { makeProject, makeRoom, makeWall, PLAN_ID, withPlan } from '../model/testing'
 import { addVariant } from '../model/variants'
 import { fitBounds, projectBounds } from '../render/viewport'
 import { resetEditor, useEditor } from '../store/editorStore'
@@ -297,5 +297,88 @@ describe('Editor furnishing', () => {
     render(<Editor {...storage} />)
     fireEvent(screen.getByTestId('plan-canvas'), dragEvent('drop', 'chair', 500, 400))
     expect(furniture()).toEqual([])
+  })
+})
+
+describe('Editor comparing plans', () => {
+  beforeEach(() => {
+    useEditor
+      .getState()
+      .apply((p) => addVariant(p, { id: 'plan-b', name: 'Plan B' }, sequentialIds('c')))
+  })
+
+  it('shows two plans side by side without tools, and Esc ends it', () => {
+    render(<Editor {...storage} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    expect(screen.getAllByTestId('compare-column')).toHaveLength(2)
+    expect(screen.getAllByTestId('plan-canvas')).toHaveLength(2)
+    expect(screen.getByLabelText('Left plan')).toHaveValue(PLAN_ID)
+    expect(screen.getByLabelText('Right plan')).toHaveValue('plan-b')
+    expect(screen.queryByRole('button', { name: 'Wall' })).toBe(null)
+    expect(screen.queryByRole('complementary', { name: 'Properties' })).toBe(null)
+    expect(screen.getByRole('status')).toHaveTextContent('Comparing two plans.')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(useEditor.getState().compare).toBe(null)
+    expect(screen.getAllByTestId('plan-canvas')).toHaveLength(1)
+  })
+
+  it('draws each plan in its own column with its own legend', () => {
+    act(() => {
+      useEditor.getState().update((p) =>
+        withPlan(p, {
+          rooms: [
+            makeRoom(
+              'r1',
+              [
+                [0, 0],
+                [4000, 0],
+                [4000, 3000],
+                [0, 3000],
+              ],
+              { unitId: 'u1' },
+            ),
+          ],
+          units: [{ id: 'u1', name: 'Apartment A', color: '#2563eb' }],
+        }),
+      )
+    })
+    render(<Editor {...storage} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    const [left, right] = screen.getAllByTestId('compare-column')
+    expect(within(left).getAllByTestId('room')).toHaveLength(1)
+    expect(within(right).queryAllByTestId('room')).toHaveLength(0)
+    const legend = within(left).getByRole('list', { name: 'Apartments in Current' })
+    expect(legend).toHaveTextContent('Apartment A')
+    expect(legend).toHaveTextContent('12.0 m²')
+    expect(within(right).getByText('No apartments yet.')).toBeInTheDocument()
+  })
+
+  it('switches a column to another plan', () => {
+    useEditor
+      .getState()
+      .apply((p) => addVariant(p, { id: 'plan-c', name: 'Plan C' }, sequentialIds('d')))
+    render(<Editor {...storage} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    fireEvent.change(screen.getByLabelText('Right plan'), { target: { value: 'plan-c' } })
+    expect(useEditor.getState().compare).toEqual({ left: PLAN_ID, right: 'plan-c' })
+  })
+
+  it('ends the comparison when a tab is clicked, and opens that tab', () => {
+    render(<Editor {...storage} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Plan B' }))
+    expect(useEditor.getState().compare).toBe(null)
+    expect(useEditor.getState().layer).toEqual(variantLayer('plan-b'))
+  })
+
+  it('fits the view again when the comparison opens', () => {
+    const size = { width: 800, height: 600 }
+    reportCanvasSize(size)
+    render(<Editor {...storage} />)
+    act(() => useEditor.getState().setViewport({ zoom: 0.5, panX: 10, panY: 20 }))
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    const present = useEditor.getState().history?.present
+    if (!present) throw new Error('no project')
+    expect(useEditor.getState().viewport).toEqual(fitBounds(projectBounds(present), size))
   })
 })
