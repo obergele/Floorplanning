@@ -5,7 +5,10 @@ import { summarizeVariant } from '../model/areas'
 import type { Variant } from '../model/types'
 import { Swatch } from './fields'
 
-/** A plan's apartments with colour, name, and area, then the total and the area in none. */
+/**
+ * A plan's apartments with colour, name, and area, then the total and, if there is any, the area
+ * in none (as in the exported legend).
+ */
 export function PlanLegend({ variant }: { variant: Variant }) {
   const { t } = useTranslation()
   const language = useLanguage()
@@ -30,10 +33,12 @@ export function PlanLegend({ variant }: { variant: Variant }) {
           <dt>{t('props.total')}</dt>
           <dd>{formatArea(summary.totalArea, language)}</dd>
         </div>
-        <div>
-          <dt>{t('props.unassigned')}</dt>
-          <dd>{formatArea(summary.unassignedArea, language)}</dd>
-        </div>
+        {summary.unassignedArea > 0 && (
+          <div>
+            <dt>{t('props.unassigned')}</dt>
+            <dd>{formatArea(summary.unassignedArea, language)}</dd>
+          </div>
+        )}
       </dl>
     </div>
   )
