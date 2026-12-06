@@ -375,7 +375,7 @@ describe('PropertiesPanel in a plan tab', () => {
 
   it('edits an apartment: name, colour, and entrance', async () => {
     openPlan({
-      units: [{ id: 'u1', name: 'Apartment A', color: UNIT_COLORS[0], entranceOpeningId: 'd1' }],
+      units: [{ id: 'u1', name: 'Apartment A', color: UNIT_COLORS[0], entranceOpeningIds: ['d1'] }],
     })
     useEditor.getState().setSelection(['u1'])
     render(<PropertiesPanel />)
@@ -392,27 +392,45 @@ describe('PropertiesPanel in a plan tab', () => {
     expect(unit('u1').color).toBe(UNIT_COLORS[2])
     expect(screen.getByRole('radio', { name: 'Colour 3' })).toBeChecked()
 
-    expect(screen.getByText('A door is marked as the entrance.')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Clear entrance' }))
-    expect(unit('u1').entranceOpeningId).toBeUndefined()
+    expect(screen.getByText('1 door is an entrance.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Clear entrances' }))
+    expect(unit('u1').entranceOpeningIds).toBeUndefined()
     expect(
-      screen.getByText('Not set. Use the Apartment tool and click a door.'),
+      screen.getByText('None yet. Use the Apartment tool and click doors.'),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Clear entrance' })).toBe(null)
+    expect(screen.queryByRole('button', { name: 'Clear entrances' })).toBe(null)
   })
 
   it('shows an entrance on a demolished wall as not set, and keeps the stored id', () => {
     openPlan({
-      units: [{ id: 'u1', name: 'Apartment A', color: UNIT_COLORS[0], entranceOpeningId: 'd1' }],
+      units: [{ id: 'u1', name: 'Apartment A', color: UNIT_COLORS[0], entranceOpeningIds: ['d1'] }],
       demolishedBaseWallIds: ['w1'],
     })
     useEditor.getState().setSelection(['u1'])
     render(<PropertiesPanel />)
     expect(
-      screen.getByText('Not set. Use the Apartment tool and click a door.'),
+      screen.getByText('None yet. Use the Apartment tool and click doors.'),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Clear entrance' })).toBe(null)
-    expect(unit('u1').entranceOpeningId).toBe('d1')
+    expect(screen.queryByRole('button', { name: 'Clear entrances' })).toBe(null)
+    expect(unit('u1').entranceOpeningIds).toEqual(['d1'])
+  })
+
+  it('counts the entrances that stand in the plan', () => {
+    openPlan({
+      // The plan's own door d2 on the bottom wall; d9 does not exist, so it does not count.
+      openings: [makeOpening('d2', 'w3', { offset: 1000 })],
+      units: [
+        {
+          id: 'u1',
+          name: 'Apartment A',
+          color: UNIT_COLORS[0],
+          entranceOpeningIds: ['d1', 'd2', 'd9'],
+        },
+      ],
+    })
+    useEditor.getState().setSelection(['u1'])
+    render(<PropertiesPanel />)
+    expect(screen.getByText('2 doors are entrances.')).toBeInTheDocument()
   })
 
   it('starts assigning rooms with the Apartment tool, and deletes the apartment', async () => {

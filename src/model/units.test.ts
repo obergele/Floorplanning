@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { sequentialIds } from './ids'
 import { makeOpening, makeProject, makeRoom, makeWall, PLAN_ID, unwrap, withPlan } from './testing'
 import type { Project } from './types'
-import { addUnit, nextUnitName, toggleRoomInUnit, UNIT_COLORS, updateUnit } from './units'
+import {
+  addUnit,
+  clearEntrances,
+  nextUnitName,
+  toggleEntrance,
+  toggleRoomInUnit,
+  UNIT_COLORS,
+  updateUnit,
+} from './units'
 import { letters } from './variants'
 
 const square: [number, number][] = [
@@ -83,32 +91,45 @@ describe('updateUnit', () => {
     expect(updateUnit(p, PLAN_ID, 'u1', { color: '#12345' })).toEqual(invalidValue)
   })
 
-  it('makes a standing door the entrance, from the base or from the plan', () => {
-    const p = withDoors()
-    const base = unwrap(updateUnit(p, PLAN_ID, 'u1', { entranceOpeningId: 'd1' }))
-    expect(base.variants[0].units[0].entranceOpeningId).toBe('d1')
-    const own = unwrap(updateUnit(p, PLAN_ID, 'u1', { entranceOpeningId: 'pd' }))
-    expect(own.variants[0].units[0].entranceOpeningId).toBe('pd')
+  it('adds standing doors as entrances, from the base or the plan, and removes them again', () => {
+    let p = unwrap(toggleEntrance(withDoors(), PLAN_ID, 'u1', 'd1'))
+    p = unwrap(toggleEntrance(p, PLAN_ID, 'u1', 'pd'))
+    expect(p.variants[0].units[0].entranceOpeningIds).toEqual(['d1', 'pd'])
+    p = unwrap(toggleEntrance(p, PLAN_ID, 'u1', 'd1'))
+    expect(p.variants[0].units[0].entranceOpeningIds).toEqual(['pd'])
+    p = unwrap(toggleEntrance(p, PLAN_ID, 'u1', 'pd'))
+    expect(p.variants[0].units[0]).toEqual({ id: 'u1', name: 'A', color: '#2563eb' })
   })
 
-  it('accepts only doors as entrances', () => {
-    const p = withDoors()
-    expect(updateUnit(p, PLAN_ID, 'u1', { entranceOpeningId: 'win' })).toEqual(notADoor)
-    expect(updateUnit(p, PLAN_ID, 'u1', { entranceOpeningId: 'pass' })).toEqual(notADoor)
+  it('takes a door from another apartment, as a door is the entrance of one apartment', () => {
+    const two = withPlan(withDoors(), {
+      units: [
+        { id: 'u1', name: 'A', color: '#2563eb', entranceOpeningIds: ['d1'] },
+        { id: 'u2', name: 'B', color: '#db2777' },
+      ],
+    })
+    const p = unwrap(toggleEntrance(two, PLAN_ID, 'u2', 'd1'))
+    expect(p.variants[0].units).toEqual([
+      { id: 'u1', name: 'A', color: '#2563eb' },
+      { id: 'u2', name: 'B', color: '#db2777', entranceOpeningIds: ['d1'] },
+    ])
   })
 
-  it('rejects doors that do not stand in the plan', () => {
+  it('accepts only doors standing in the plan as entrances', () => {
     const p = withDoors()
-    expect(updateUnit(p, PLAN_ID, 'u1', { entranceOpeningId: 'd2' })).toEqual(unknownElement)
-    expect(updateUnit(p, PLAN_ID, 'u1', { entranceOpeningId: 'nope' })).toEqual(unknownElement)
+    expect(toggleEntrance(p, PLAN_ID, 'u1', 'win')).toEqual(notADoor)
+    expect(toggleEntrance(p, PLAN_ID, 'u1', 'pass')).toEqual(notADoor)
+    expect(toggleEntrance(p, PLAN_ID, 'u1', 'd2')).toEqual(unknownElement)
+    expect(toggleEntrance(p, PLAN_ID, 'u1', 'nope')).toEqual(unknownElement)
+    expect(toggleEntrance(p, PLAN_ID, 'nope', 'd1')).toEqual(unknownElement)
   })
 
-  it('clears the entrance with null', () => {
-    const set = unwrap(updateUnit(withDoors(), PLAN_ID, 'u1', { entranceOpeningId: 'd1' }))
-    const unit = unwrap(updateUnit(set, PLAN_ID, 'u1', { entranceOpeningId: null })).variants[0]
-      .units[0]
+  it('clears all entrances', () => {
+    let p = unwrap(toggleEntrance(withDoors(), PLAN_ID, 'u1', 'd1'))
+    p = unwrap(toggleEntrance(p, PLAN_ID, 'u1', 'pd'))
+    const unit = unwrap(clearEntrances(p, PLAN_ID, 'u1')).variants[0].units[0]
     expect(unit).toEqual({ id: 'u1', name: 'A', color: '#2563eb' })
-    expect(Object.hasOwn(unit, 'entranceOpeningId')).toBe(false)
+    expect(Object.hasOwn(unit, 'entranceOpeningIds')).toBe(false)
   })
 
   it('rejects unknown apartments and plans', () => {

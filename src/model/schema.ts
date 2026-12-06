@@ -31,7 +31,12 @@ const opening = z.object({
   swing: z.enum(['left', 'right']),
 })
 
-const unit = z.object({ id, name: z.string(), color: z.string(), entranceOpeningId: id.optional() })
+const unit = z.object({
+  id,
+  name: z.string(),
+  color: z.string(),
+  entranceOpeningIds: z.array(id).min(1).optional(),
+})
 
 const room = z.object({
   id,

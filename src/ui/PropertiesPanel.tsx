@@ -31,7 +31,14 @@ import {
   type Variant,
   type Wall,
 } from '../model/types'
-import { addUnit, nextUnitName, UNIT_COLORS, updateUnit, type UnitPatch } from '../model/units'
+import {
+  addUnit,
+  clearEntrances,
+  nextUnitName,
+  UNIT_COLORS,
+  updateUnit,
+  type UnitPatch,
+} from '../model/units'
 import { deleteVariant, renameVariant } from '../model/variants'
 import { wallLength } from '../model/wallMath'
 import { applyHeightToAllWalls, deleteElements, updateWalls, type WallPatch } from '../model/walls'
@@ -413,12 +420,11 @@ function UnitSection({ plan, unit }: { plan: Variant; unit: Unit }) {
   const update = (patch: UnitPatch) => apply((p) => updateUnit(p, plan.id, unit.id, patch))
   const summary = summarizeVariant(plan).units.find((s) => s.unit.id === unit.id)
   const project = useEditor((s) => s.history?.present)
-  // The stored entrance may be demolished in this plan; it counts as set only while it stands.
-  const entranceStands =
-    !!project &&
-    resolvePlan(project, variantLayer(plan.id)).openings.some(
-      (o) => o.id === unit.entranceOpeningId,
-    )
+  // Stored entrances may be demolished in this plan; only standing doors count.
+  const standing = project
+    ? new Set(resolvePlan(project, variantLayer(plan.id)).openings.map((o) => o.id))
+    : new Set<string>()
+  const entrances = (unit.entranceOpeningIds ?? []).filter((id) => standing.has(id)).length
 
   const assignRooms = () => {
     const editor = useEditor.getState()
@@ -462,13 +468,13 @@ function UnitSection({ plan, unit }: { plan: Variant; unit: Unit }) {
         </div>
       )}
       <div className="field">
-        {t('props.entrance')}
+        {t('props.entrances')}
         <span className="muted">
-          {entranceStands ? t('props.entranceSet') : t('props.entranceNone')}
+          {entrances > 0 ? t('props.entranceCount', { count: entrances }) : t('props.entranceNone')}
         </span>
-        {entranceStands && (
-          <button onClick={() => update({ entranceOpeningId: null })}>
-            {t('props.clearEntrance')}
+        {entrances > 0 && (
+          <button onClick={() => apply((p) => clearEntrances(p, plan.id, unit.id))}>
+            {t('props.clearEntrances')}
           </button>
         )}
       </div>

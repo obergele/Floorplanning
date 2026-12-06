@@ -62,7 +62,7 @@ const NO_IDS: ReadonlySet<string> = new Set()
 function entranceColors(units: readonly Unit[]): Map<string, string> {
   const colors = new Map<string, string>()
   for (const unit of units) {
-    if (unit.entranceOpeningId) colors.set(unit.entranceOpeningId, unit.color)
+    for (const id of unit.entranceOpeningIds ?? []) colors.set(id, unit.color)
   }
   return colors
 }

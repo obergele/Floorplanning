@@ -41,15 +41,13 @@ export interface UnitPatch {
   name?: string
   /** "#rrggbb". */
   color?: string
-  /** A door standing in the plan; null clears the entrance. */
-  entranceOpeningId?: string | null
 }
 
-export const withoutEntrance = (unit: Unit): Unit => ({
-  id: unit.id,
-  name: unit.name,
-  color: unit.color,
-})
+/** The apartment with these entrances; an empty list leaves the field out. */
+export function withEntrances(unit: Unit, ids: readonly string[]): Unit {
+  const bare: Unit = { id: unit.id, name: unit.name, color: unit.color }
+  return ids.length === 0 ? bare : { ...bare, entranceOpeningIds: [...ids] }
+}
 
 export function updateUnit(
   project: Project,
@@ -63,20 +61,50 @@ export function updateUnit(
   const name = patch.name?.trim()
   if (name === '') return fail('invalidValue')
   if (patch.color !== undefined && !HEX_COLOR.test(patch.color)) return fail('invalidValue')
-  const entrance = patch.entranceOpeningId
-  if (typeof entrance === 'string') {
-    const plan = resolvePlan(project, variantLayer(variantId))
-    const opening = plan.openings.find((o) => o.id === entrance)
-    if (!opening) return fail('unknownElement')
-    if (opening.kind !== 'door') return fail('notADoor')
-  }
-  let next: Unit = { ...unit, name: name ?? unit.name, color: patch.color ?? unit.color }
-  if (entrance === null) next = withoutEntrance(next)
-  else if (entrance !== undefined) next = { ...next, entranceOpeningId: entrance }
+  const next: Unit = { ...unit, name: name ?? unit.name, color: patch.color ?? unit.color }
   return ok(
     replaceVariant(project, {
       ...variant,
       units: variant.units.map((u) => (u.id === unitId ? next : u)),
+    }),
+  )
+}
+
+/**
+ * Adds a door standing in the plan to the apartment's entrances, or removes it if it already is
+ * one. A door is the entrance of one apartment at most, so adding it takes it from any other.
+ */
+export function toggleEntrance(
+  project: Project,
+  variantId: string,
+  unitId: string,
+  openingId: string,
+): ModelResult {
+  const variant = findVariant(project, variantId)
+  const unit = variant?.units.find((u) => u.id === unitId)
+  if (!variant || !unit) return fail('unknownElement')
+  const plan = resolvePlan(project, variantLayer(variantId))
+  const opening = plan.openings.find((o) => o.id === openingId)
+  if (!opening) return fail('unknownElement')
+  if (opening.kind !== 'door') return fail('notADoor')
+  const removing = (unit.entranceOpeningIds ?? []).includes(openingId)
+  const units = variant.units.map((u) => {
+    const ids = u.entranceOpeningIds ?? []
+    const others = ids.filter((id) => id !== openingId)
+    if (u.id === unitId) return withEntrances(u, removing ? others : [...ids, openingId])
+    return others.length === ids.length ? u : withEntrances(u, others)
+  })
+  return ok(replaceVariant(project, { ...variant, units }))
+}
+
+/** Removes all of the apartment's entrances. */
+export function clearEntrances(project: Project, variantId: string, unitId: string): ModelResult {
+  const variant = findVariant(project, variantId)
+  if (!variant?.units.some((u) => u.id === unitId)) return fail('unknownElement')
+  return ok(
+    replaceVariant(project, {
+      ...variant,
+      units: variant.units.map((u) => (u.id === unitId ? withEntrances(u, []) : u)),
     }),
   )
 }

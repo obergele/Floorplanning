@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { loadProjectData } from './migrate'
-import { makeOpening, makeProject, makeWall } from './testing'
+import { makeOpening, makeProject, makeWall, withPlan } from './testing'
 import { OPENING_KINDS, SCHEMA_VERSION, WALL_KINDS, type Project, type Variant } from './types'
 import { UNIT_COLORS } from './units'
 
@@ -31,7 +31,7 @@ const unitArb = fc.record(
     id: fc.uuid(),
     name: fc.string(),
     color: fc.constantFrom(...UNIT_COLORS),
-    entranceOpeningId: fc.uuid(),
+    entranceOpeningIds: fc.array(fc.uuid(), { minLength: 1, maxLength: 3 }),
   },
   { requiredKeys: ['id', 'name', 'color'] },
 )
@@ -142,5 +142,28 @@ describe('loadProjectData', () => {
     const missing = viaJson(makeProject()) as Record<string, unknown>
     delete missing.defaultDoorWidth
     expect(loadProjectData(missing)).toEqual({ ok: false, error: 'invalidProject' })
+  })
+
+  it('turns a version 1 entrance into a list of entrances', () => {
+    const p = withPlan(makeProject(), {
+      units: [
+        { id: 'u1', name: 'A', color: '#2563eb', entranceOpeningIds: ['d1'] },
+        { id: 'u2', name: 'B', color: '#db2777' },
+      ],
+    })
+    const v1 = viaJson(p) as Record<string, unknown>
+    v1.schemaVersion = 1
+    delete v1.defaultDoorWidth
+    delete v1.defaultWindowWidth
+    v1.variants = [
+      {
+        ...p.variants[0],
+        units: [
+          { id: 'u1', name: 'A', color: '#2563eb', entranceOpeningId: 'd1' },
+          { id: 'u2', name: 'B', color: '#db2777' },
+        ],
+      },
+    ]
+    expect(loadProjectData(v1)).toEqual({ ok: true, project: p })
   })
 })

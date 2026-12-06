@@ -245,7 +245,7 @@ describe('PlanCanvas', () => {
         demolishedBaseWallIds: ['w2'],
         walls: [makeWall('n1', [0, 3000], [4000, 3000])],
         rooms: [makeRoom('r1', square, { name: 'Living room', unitId: 'u1' })],
-        units: [{ id: 'u1', name: 'Apartment A', color: '#db2777', entranceOpeningId: 'o1' }],
+        units: [{ id: 'u1', name: 'Apartment A', color: '#db2777', entranceOpeningIds: ['o1'] }],
       }),
     })
 

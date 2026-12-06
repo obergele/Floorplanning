@@ -2,7 +2,7 @@ import { findVariant } from '../model/layers'
 import { hitTestOpening } from '../model/openings'
 import { findRoomAt } from '../model/rooms'
 import type { Unit } from '../model/types'
-import { toggleRoomInUnit, updateUnit } from '../model/units'
+import { toggleEntrance, toggleRoomInUnit } from '../model/units'
 import { variantIdOf } from './shared'
 import { HIT_TOLERANCE_PX, pxToModel, type Tool, type ToolContext } from './types'
 
@@ -22,7 +22,7 @@ function activeUnit(ctx: ToolContext): ActiveUnit | null {
 
 /**
  * Builds the active apartment: a click on a room adds it, or removes it if it already belongs to
- * the apartment; a click on a door makes it the entrance, or clears the entrance if it already is.
+ * the apartment; a click on a door adds it to the entrances, or removes it if it already is one.
  */
 export function createApartmentTool(): Tool {
   return {
@@ -39,13 +39,11 @@ export function createApartmentTool(): Tool {
       const opening = hitTestOpening(ctx.project, e.point, tolerance, ctx.layer)
       if (opening) {
         // Windows and passages are refused by the model with errors.notADoor.
-        const clear = unit.entranceOpeningId === opening.id
-        const applied = ctx.apply((p) =>
-          updateUnit(p, variantId, unit.id, { entranceOpeningId: clear ? null : opening.id }),
-        )
-        if (applied && !clear) {
+        const removing = (unit.entranceOpeningIds ?? []).includes(opening.id)
+        const applied = ctx.apply((p) => toggleEntrance(p, variantId, unit.id, opening.id))
+        if (applied && !removing) {
           ctx.showMessage({
-            key: 'messages.entranceSet',
+            key: 'messages.entranceAdded',
             tone: 'info',
             params: { name: unit.name },
           })

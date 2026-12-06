@@ -26,6 +26,7 @@ function setup(activeUnitId: string | null = 'u1') {
     openings: [
       makeOpening('o1', 'w1', { offset: 1000 }), // door, x 1000–1900
       makeOpening('o2', 'w2', { kind: 'window', offset: 1000, width: 1200, sill: 900 }), // y 1000–2200
+      makeOpening('o3', 'w3', { offset: 1000 }), // door on the bottom wall, x 2100–3000
     ],
   })
   const project = withPlan(structure, {
@@ -69,22 +70,24 @@ describe('apartment tool', () => {
     expect(plan(state.project).rooms[0].unitId).toBeUndefined()
   })
 
-  it('makes a door the entrance and clears it on a second click', () => {
+  it('adds doors as entrances, and removes one on a second click', () => {
     const { ctx, state, tool } = setup()
     click(tool, ctx, 1450, 0)
-    expect(plan(state.project).units[0].entranceOpeningId).toBe('o1')
+    click(tool, ctx, 2550, 3000)
+    expect(plan(state.project).units[0].entranceOpeningIds).toEqual(['o1', 'o3'])
     expect(state.messages).toEqual([
-      { key: 'messages.entranceSet', tone: 'info', params: { name: 'Apartment A' } },
+      { key: 'messages.entranceAdded', tone: 'info', params: { name: 'Apartment A' } },
+      { key: 'messages.entranceAdded', tone: 'info', params: { name: 'Apartment A' } },
     ])
     click(tool, ctx, 1450, 0)
-    expect(plan(state.project).units[0].entranceOpeningId).toBeUndefined()
-    expect(state.messages).toHaveLength(1)
+    expect(plan(state.project).units[0].entranceOpeningIds).toEqual(['o3'])
+    expect(state.messages).toHaveLength(2)
   })
 
   it('refuses a window as the entrance', () => {
     const { ctx, state, tool } = setup()
     click(tool, ctx, 4000, 1600)
-    expect(plan(state.project).units[0].entranceOpeningId).toBeUndefined()
+    expect(plan(state.project).units[0].entranceOpeningIds).toBeUndefined()
     expect(state.messages).toEqual([{ key: 'errors.notADoor', tone: 'error' }])
   })
 

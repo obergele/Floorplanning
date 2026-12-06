@@ -139,7 +139,7 @@ export const en = {
     roomCorners:
       "Click the room's corners. Click the first corner again to finish, or press Esc to cancel.",
     apartment:
-      'Click rooms to add them to {{name}} or remove them. Click a door to make it the entrance.',
+      'Click rooms to add them to {{name}} or remove them. Click doors to add or remove entrances.',
     apartmentNone: 'Add or pick an apartment in the side panel first.',
     dragCorner: 'Drag the corner. Hold Alt to turn off snapping.',
     furniturePick: 'Pick an item in the furniture library, or drag one onto the plan.',
@@ -165,7 +165,7 @@ export const en = {
     refitNotEnclosed: "This room is no longer enclosed by walls, so it can't be refitted.",
     loadBearingDemolished:
       'This is a load-bearing wall. Check with a structural engineer before removing it.',
-    entranceSet: 'Entrance set for {{name}}.',
+    entranceAdded: 'Entrance added to {{name}}.',
   },
   errors: {
     zeroLengthWall: 'A wall needs two different points.',
@@ -300,10 +300,11 @@ export const en = {
     apartmentName: 'Apartment name',
     color: 'Colour',
     colorN: 'Colour {{n}}',
-    entrance: 'Entrance',
-    entranceSet: 'A door is marked as the entrance.',
-    entranceNone: 'Not set. Use the Apartment tool and click a door.',
-    clearEntrance: 'Clear entrance',
+    entrances: 'Entrances',
+    entranceCount_one: '{{count}} door is an entrance.',
+    entranceCount_other: '{{count}} doors are entrances.',
+    entranceNone: 'None yet. Use the Apartment tool and click doors.',
+    clearEntrances: 'Clear entrances',
     deleteApartment: 'Delete apartment',
     assignRooms: 'Assign rooms',
     furniture_one: '{{count}} furniture item selected',

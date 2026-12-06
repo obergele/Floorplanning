@@ -46,7 +46,7 @@ function planned() {
         { name: 'Living room', unitId: 'u1' },
       ),
     ],
-    units: [{ id: 'u1', name: 'Apartment A', color: '#db2777', entranceOpeningId: 'd1' }],
+    units: [{ id: 'u1', name: 'Apartment A', color: '#db2777', entranceOpeningIds: ['d1'] }],
     furniture: [
       makeFurniture('f1', [2000, 1500], {
         catalogId: 'sofa',

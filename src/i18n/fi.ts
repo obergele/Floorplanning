@@ -142,7 +142,7 @@ export const fi: Messages = {
     roomCorners:
       'Napsauta huoneen kulmat. Lopeta napsauttamalla ensimmäistä kulmaa uudelleen tai peruuta painamalla Esc.',
     apartment:
-      'Lisää huoneita asuntoon {{name}} tai poista niitä napsauttamalla. Napsauta ovea merkitäksesi sen sisäänkäynniksi.',
+      'Lisää huoneita asuntoon {{name}} tai poista niitä napsauttamalla. Lisää tai poista sisäänkäyntejä napsauttamalla ovia.',
     apartmentNone: 'Lisää tai valitse ensin asunto sivupaneelista.',
     dragCorner: 'Vedä kulmaa. Pidä Alt pohjassa ohittaaksesi kohdistuksen.',
     furniturePick: 'Valitse kaluste kalustekirjastosta tai vedä se pohjapiirrokseen.',
@@ -171,7 +171,7 @@ export const fi: Messages = {
     refitNotEnclosed: 'Huone ei ole enää seinien rajaama, joten sitä ei voi sovittaa seiniin.',
     loadBearingDemolished:
       'Tämä on kantava seinä. Varmista rakennesuunnittelijalta ennen sen purkamista.',
-    entranceSet: 'Sisäänkäynti asetettu asunnolle {{name}}.',
+    entranceAdded: 'Sisäänkäynti lisätty asunnolle {{name}}.',
   },
   errors: {
     zeroLengthWall: 'Seinä tarvitsee kaksi eri pistettä.',
@@ -306,10 +306,11 @@ export const fi: Messages = {
     apartmentName: 'Asunnon nimi',
     color: 'Väri',
     colorN: 'Väri {{n}}',
-    entrance: 'Sisäänkäynti',
-    entranceSet: 'Ovi on merkitty sisäänkäynniksi.',
-    entranceNone: 'Ei asetettu. Valitse Asunto-työkalu ja napsauta ovea.',
-    clearEntrance: 'Poista sisäänkäynti',
+    entrances: 'Sisäänkäynnit',
+    entranceCount_one: '{{count}} ovi on merkitty sisäänkäynniksi.',
+    entranceCount_other: '{{count}} ovea on merkitty sisäänkäynneiksi.',
+    entranceNone: 'Ei vielä. Valitse Asunto-työkalu ja napsauta ovia.',
+    clearEntrances: 'Poista sisäänkäynnit',
     deleteApartment: 'Poista asunto',
     assignRooms: 'Liitä huoneita',
     furniture_one: '{{count}} kaluste valittu',

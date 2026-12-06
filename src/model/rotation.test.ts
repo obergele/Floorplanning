@@ -100,7 +100,7 @@ describe('rotateProjectClockwise', () => {
         walls: [makeWall('n1', [0, 3000], [4000, 3000], { kind: 'loadBearing', thickness: 200 })],
         openings: [makeOpening('o2', 'n1', { kind: 'window', offset: 500, sill: 900 })],
         rooms: [makeRoom('r1', square, { name: 'Living room', unitId: 'u1' })],
-        units: [{ id: 'u1', name: 'Apartment A', color: '#2563eb', entranceOpeningId: 'o1' }],
+        units: [{ id: 'u1', name: 'Apartment A', color: '#2563eb', entranceOpeningIds: ['o1'] }],
       },
     )
     const turned = turn(project)

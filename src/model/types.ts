@@ -44,7 +44,8 @@ export interface Unit {
   id: string
   name: string
   color: string
-  entranceOpeningId?: string
+  /** Doors leading into the apartment; left out rather than empty. */
+  entranceOpeningIds?: string[]
 }
 
 export interface Room {

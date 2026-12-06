@@ -221,7 +221,7 @@ export function drawPlan(project: Project, variantId: string, options: DrawPlanO
   const colors = new Map(plan.units.map((unit) => [unit.id, unit.color]))
   const entrances = new Map<string, string>()
   for (const unit of plan.units) {
-    if (unit.entranceOpeningId) entrances.set(unit.entranceOpeningId, unit.color)
+    for (const id of unit.entranceOpeningIds ?? []) entrances.set(id, unit.color)
   }
   const standing = new Map(plan.walls.map((w) => [w.id, w]))
   // Demolished walls keep the joints they had, as on the canvas.
