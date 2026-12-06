@@ -61,8 +61,16 @@ function setUp(project: Project, layer: LayerRef, wallId: string): Slide | null 
   const wall = plan.walls.find((w) => w.id === wallId)
   if (!wall || wall.kind !== 'partition' || !plan.ownWallIds.has(wall.id)) return null
   const others = plan.walls.filter((w) => w.id !== wall.id)
-  // A wall ending on this one would be left behind.
-  if (others.some((w) => onSegment(w.a, wall) || onSegment(w.b, wall))) return null
+  // A wall ending on this one would be left behind: one in this tab, or for a base wall, a plan's
+  // own wall in any plan where it stands.
+  const planWalls =
+    layer.kind === 'base'
+      ? project.variants
+          .filter((v) => !v.demolishedBaseWallIds.includes(wallId))
+          .flatMap((v) => v.walls)
+      : []
+  const endsOnIt = (w: Wall) => onSegment(w.a, wall) || onSegment(w.b, wall)
+  if (others.some(endsOnIt) || planWalls.some(endsOnIt)) return null
   const hostA = hostOf(wall.a, wall, others)
   const hostB = hostOf(wall.b, wall, others)
   if (!hostA || !hostB) return null
@@ -87,7 +95,8 @@ function setUp(project: Project, layer: LayerRef, wallId: string): Slide | null 
 
 /**
  * Whether and how far a wall can slide (decision 16): a partition of the tab's own walls whose
- * ends each rest on one other standing wall, crossing it, and on which no other wall ends.
+ * ends each rest on one other standing wall, crossing it, and on which no other wall ends (for a
+ * structure wall, in any plan where it stands).
  */
 export function slideRange(project: Project, layer: LayerRef, wallId: string): SlideRange | null {
   const slide = setUp(project, layer, wallId)

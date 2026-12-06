@@ -66,6 +66,27 @@ describe('slideRange', () => {
     expect(slideRange(branched, BASE_LAYER, 'p1')).toBe(null)
   })
 
+  it("refuses a structure partition on which a plan's own wall ends, unless the plan demolishes it", () => {
+    const two = unwrap(addVariant(divided(), { id: 'plan-a', name: 'Plan A' }, sequentialIds('c')))
+    const branchedInPlanA = (demolishedBaseWallIds: string[]): Project => ({
+      ...two,
+      variants: two.variants.map((v) =>
+        v.id === 'plan-a'
+          ? { ...v, walls: [makeWall('q1', [2000, 500], [4000, 500])], demolishedBaseWallIds }
+          : v,
+      ),
+    })
+    expect(slideRange(branchedInPlanA([]), BASE_LAYER, 'p1')).toBe(null)
+    expect(slideWall(branchedInPlanA([]), BASE_LAYER, 'p1', 500)).toEqual({
+      ok: false,
+      error: 'unknownElement',
+    })
+    expect(slideRange(branchedInPlanA(['p1']), BASE_LAYER, 'p1')).toMatchObject({
+      min: -2000,
+      max: 2000,
+    })
+  })
+
   it("lets a plan slide its own partitions, but not the structure's", () => {
     const planned = withPlan(makeProject({ walls: box }), {
       walls: [makeWall('n1', [2000, 0], [2000, 3000])],

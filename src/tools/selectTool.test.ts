@@ -456,6 +456,9 @@ describe('select tool sliding a dividing wall', () => {
     tool.pointerMove(at(2000, 900), ctx)
     tool.pointerUp(at(2000, 900), ctx)
     expect(p1(state)).toMatchObject({ a: { x: 2000, y: 0 } })
+    // No change is committed, so no empty undo step.
+    expect(state.project).toBe(before)
+    expect(state.preview).toBe(null)
   })
 
   it('leaves outer walls in place when they are dragged', () => {

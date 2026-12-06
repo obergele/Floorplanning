@@ -310,7 +310,8 @@ export function createSelectTool(): Tool {
         ctx.apply((p) => moveOpening(p, s.id, s.along, layer))
       } else if (s.mode === 'slideWall' && s.moved) {
         ctx.preview(null)
-        ctx.apply((p) => slideWall(p, layer, s.wallId, s.shift))
+        // A drag along the wall, or one clamped to no shift, changes nothing: no undo step.
+        if (s.shift !== 0) ctx.apply((p) => slideWall(p, layer, s.wallId, s.shift))
       } else if (
         s.mode === 'moveFurniture' ||
         s.mode === 'turnFurniture' ||
