@@ -1,7 +1,10 @@
 import type { ToolId } from '../store/types'
+import { createApartmentTool } from './apartmentTool'
 import { createCalibrateTool } from './calibrateTool'
+import { createDemolishTool } from './demolishTool'
 import { createOpeningTool } from './openingTool'
 import { createRectangleTool } from './rectangleTool'
+import { createRoomTool } from './roomTool'
 import { createSelectTool } from './selectTool'
 import { createStraightenTool } from './straightenTool'
 import type { Tool } from './types'
@@ -24,9 +27,10 @@ export function createTool(id: ToolId): Tool {
     case 'straighten':
       return createStraightenTool()
     case 'demolish':
+      return createDemolishTool()
     case 'room':
+      return createRoomTool()
     case 'apartment':
-      // Placeholders until Task 11 adds the Demolish, Room, and Apartment tools.
-      return createSelectTool()
+      return createApartmentTool()
   }
 }
