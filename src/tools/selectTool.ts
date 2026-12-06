@@ -1,7 +1,7 @@
 import { hitTestWall, nearestPoint, rectContains, rectFromPoints } from '../geometry/hitTest'
 import { boxCorners } from '../geometry/orientedBox'
 import type { SnapGuide } from '../geometry/snap'
-import { add, distance, lerp, pointsEqual, sub, type Point } from '../geometry/vec'
+import { add, distance, dot, lerp, pointsEqual, sub, type Point } from '../geometry/vec'
 import { MIN_FURNITURE_SIZE } from '../model/defaults'
 import {
   findFurnitureAt,
@@ -14,6 +14,7 @@ import { findStandingWall, layerStructure, resolvePlan } from '../model/layers'
 import { hitTestOpening, moveOpening, openingSegment } from '../model/openings'
 import type { ModelResult } from '../model/result'
 import { findRoomAt, moveRoomCorner } from '../model/rooms'
+import { slideRange, slideWall, type SlideRange } from '../model/slideWall'
 import type { FurnitureItem, Project, Room } from '../model/types'
 import { alongWall } from '../model/wallMath'
 import { deleteElements, moveWallEndpoint } from '../model/walls'
@@ -72,6 +73,15 @@ type SelectState =
       item: FurnitureItem
       side: BoxSide
       op: Op | null
+    }
+  /** Sliding a dividing wall (decision 16); `shift` is along `range.normal`. */
+  | {
+      mode: 'slideWall'
+      wallId: string
+      range: SlideRange
+      from: Point
+      shift: number
+      moved: boolean
     }
 
 function toggle(selection: readonly string[], id: string, additive: boolean): string[] {
@@ -166,9 +176,18 @@ export function createSelectTool(): Tool {
       const hit = opening ?? hitTestWall(e.point, walls, tolerance)
       if (hit) {
         ctx.setSelection(toggle(ctx.selection, hit.id, e.shiftKey))
-        state = opening
-          ? { mode: 'opening', id: opening.id, along: 0, moved: false }
-          : { mode: 'idle' }
+        const range = opening || e.shiftKey ? null : slideRange(ctx.project, ctx.layer, hit.id)
+        if (opening) state = { mode: 'opening', id: opening.id, along: 0, moved: false }
+        else if (range) {
+          state = {
+            mode: 'slideWall',
+            wallId: hit.id,
+            range,
+            from: e.point,
+            shift: 0,
+            moved: false,
+          }
+        } else state = { mode: 'idle' }
         return
       }
       const pressed = variantId ? findFurnitureAt(plan.furniture, e.point) : null
@@ -225,6 +244,12 @@ export function createSelectTool(): Tool {
         ctx.preview((p) => moveOpening(p, s.id, along, layer))
       } else if (s.mode === 'box') {
         state = { ...s, to: e.point }
+      } else if (s.mode === 'slideWall') {
+        if (!s.moved && distance(e.point, s.from) <= pxToModel(DRAG_START_PX, ctx.zoom)) return
+        const { min, max, normal } = s.range
+        const shift = Math.min(max, Math.max(min, dot(sub(e.point, s.from), normal)))
+        state = { ...s, shift, moved: true }
+        ctx.preview((p) => slideWall(p, layer, s.wallId, shift))
       } else if (s.mode === 'moveFurniture') {
         if (!s.op && distance(e.point, s.from) <= pxToModel(DRAG_START_PX, ctx.zoom)) return
         const { variantId, item, ids } = s
@@ -282,6 +307,9 @@ export function createSelectTool(): Tool {
       } else if (s.mode === 'opening' && s.moved) {
         ctx.preview(null)
         ctx.apply((p) => moveOpening(p, s.id, s.along, layer))
+      } else if (s.mode === 'slideWall' && s.moved) {
+        ctx.preview(null)
+        ctx.apply((p) => slideWall(p, layer, s.wallId, s.shift))
       } else if (
         s.mode === 'moveFurniture' ||
         s.mode === 'turnFurniture' ||
@@ -345,10 +373,13 @@ export function createSelectTool(): Tool {
     },
 
     overlay(ctx) {
-      const shapes: OverlayShape[] = selectedWalls(ctx).flatMap((w): OverlayShape[] => [
-        { kind: 'handle', at: w.a },
-        { kind: 'handle', at: w.b },
-      ])
+      const shapes: OverlayShape[] =
+        state.mode === 'slideWall'
+          ? []
+          : selectedWalls(ctx).flatMap((w): OverlayShape[] => [
+              { kind: 'handle', at: w.a },
+              { kind: 'handle', at: w.b },
+            ])
       const room = selectedRoom(ctx)
       if (room) shapes.push(...room.polygon.map((at): OverlayShape => ({ kind: 'handle', at })))
       const s = state
@@ -373,6 +404,7 @@ export function createSelectTool(): Tool {
     hint(ctx) {
       if (state.mode === 'endpoint') return { key: 'hints.dragEndpoint' }
       if (state.mode === 'corner') return { key: 'hints.dragCorner' }
+      if (state.mode === 'slideWall' && state.moved) return { key: 'hints.slideWall' }
       if (state.mode === 'moveFurniture' && state.op) return { key: 'hints.dragFurniture' }
       if (state.mode === 'turnFurniture') return { key: 'hints.rotateFurniture' }
       if (state.mode === 'resizeFurniture') return { key: 'hints.resizeFurniture' }

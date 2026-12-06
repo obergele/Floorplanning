@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { updateFurniture } from '../model/furniture'
-import { variantLayer } from '../model/layers'
+import { BASE_LAYER, variantLayer } from '../model/layers'
 import {
   makeFurniture,
   makeOpening,
@@ -388,5 +388,99 @@ describe('select tool with furniture', () => {
     ctx.setSelection(['f2'])
     expect(tool.keyDown({ key: 'Delete' }, ctx)).toBe(true)
     expect(state.project.variants[0].furniture.map((f) => f.id)).toEqual(['f1'])
+  })
+})
+
+/**
+ * A 4000 × 3000 box of exterior walls divided by partition p1 at x = 2000, with door o1 on p1 at
+ * y 1000–1900, and a plan with a room on each side (inner faces at x 1950 and 2050).
+ */
+function dividedBox() {
+  const exterior = { kind: 'exterior' as const }
+  const project = withPlan(
+    makeProject({
+      walls: [
+        makeWall('w1', [0, 0], [4000, 0], exterior),
+        makeWall('w2', [4000, 0], [4000, 3000], exterior),
+        makeWall('w3', [4000, 3000], [0, 3000], exterior),
+        makeWall('w4', [0, 3000], [0, 0], exterior),
+        makeWall('p1', [2000, 0], [2000, 3000]),
+      ],
+      openings: [makeOpening('o1', 'p1', { offset: 1000 })],
+    }),
+    {
+      rooms: [
+        makeRoom('r1', [
+          [50, 50],
+          [1950, 50],
+          [1950, 2950],
+          [50, 2950],
+        ]),
+        makeRoom('r2', [
+          [2050, 50],
+          [3950, 50],
+          [3950, 2950],
+          [2050, 2950],
+        ]),
+      ],
+    },
+  )
+  return { ...createTestContext(project, { layer: BASE_LAYER }), tool: createSelectTool() }
+}
+
+const p1 = (state: TestToolState) => state.project.base.walls.find((w) => w.id === 'p1')
+
+describe('select tool sliding a dividing wall', () => {
+  it('slides the partition sideways, and the rooms on both sides follow', () => {
+    const { ctx, state, tool } = dividedBox()
+    tool.pointerDown(at(2000, 500), ctx)
+    tool.pointerMove(at(2400, 450), ctx)
+    expect(tool.hint(ctx)).toEqual({ key: 'hints.slideWall' })
+    tool.pointerUp(at(2400, 450), ctx)
+    expect(p1(state)).toMatchObject({ a: { x: 2400, y: 0 }, b: { x: 2400, y: 3000 } })
+    expect(state.project.variants[0].rooms[0].polygon[1]).toEqual({ x: 2350, y: 50 })
+    expect(state.project.variants[0].rooms[1].polygon[0]).toEqual({ x: 2450, y: 50 })
+    expect(state.selection).toEqual(['p1'])
+  })
+
+  it('does not move the wall on a click, or on a drag along it', () => {
+    const { ctx, state, tool } = dividedBox()
+    const before = state.project
+    click(tool, ctx, at(2000, 500))
+    expect(state.selection).toEqual(['p1'])
+    expect(state.project).toBe(before)
+    tool.pointerDown(at(2000, 500), ctx)
+    tool.pointerMove(at(2000, 900), ctx)
+    tool.pointerUp(at(2000, 900), ctx)
+    expect(p1(state)).toMatchObject({ a: { x: 2000, y: 0 } })
+  })
+
+  it('leaves outer walls in place when they are dragged', () => {
+    const { ctx, state, tool } = dividedBox()
+    const before = state.project
+    tool.pointerDown(at(1000, 0), ctx)
+    tool.pointerMove(at(1000, 400), ctx)
+    tool.pointerUp(at(1000, 400), ctx)
+    expect(state.project).toBe(before)
+    expect(state.selection).toEqual(['w1'])
+  })
+
+  it('still slides a door along the partition rather than the partition', () => {
+    const { ctx, state, tool } = dividedBox()
+    tool.pointerDown(at(2000, 1450), ctx)
+    tool.pointerMove(at(2300, 2000), ctx)
+    tool.pointerUp(at(2300, 2000), ctx)
+    expect(p1(state)).toMatchObject({ a: { x: 2000, y: 0 } })
+    expect(state.project.base.openings[0].offset).toBe(1550)
+  })
+
+  it('toggles the selection with Shift without sliding', () => {
+    const { ctx, state, tool } = dividedBox()
+    const before = state.project
+    tool.pointerDown(at(2000, 500, { shiftKey: true }), ctx)
+    tool.pointerMove(at(2400, 500, { shiftKey: true }), ctx)
+    tool.pointerUp(at(2400, 500, { shiftKey: true }), ctx)
+    expect(state.selection).toEqual(['p1'])
+    expect(state.project).toBe(before)
   })
 })

@@ -154,6 +154,8 @@ export const fi: Messages = {
       'Seinän lähellä kaluste kääntyy selkä seinää vasten. Pidä Alt pohjassa sijoittaaksesi sen vapaasti.',
     rotateFurniture: 'Kääntyy 15° välein. Pidä Alt pohjassa kääntääksesi vapaasti.',
     resizeFurniture: 'Muuta kokoa vetämällä. Vastakkainen sivu pysyy paikallaan.',
+    slideWall:
+      'Liu’uta seinää vetämällä sen päiden seiniä pitkin. Molempien puolten huoneet seuraavat sitä.',
     compare:
       'Kaksi suunnitelmaa vierekkäin. Siirrä molempia näkymiä vetämällä. Lopeta vertailu painamalla Esc.',
   },
