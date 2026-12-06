@@ -8,6 +8,7 @@ export function Toolbar() {
   const active = useEditor((s) => s.tool)
   const wallKind = useEditor((s) => s.wallKind)
   const wallsVisible = useEditor((s) => s.wallsVisible)
+  const demolishedVisible = useEditor((s) => s.demolishedVisible)
   const layer = useEditor((s) => s.layer)
   return (
     <aside className="toolbar" aria-label={t('tools.label')}>
@@ -45,6 +46,16 @@ export function Toolbar() {
         />
         {t('tools.showWalls')}
       </label>
+      {layer.kind === 'variant' && (
+        <label className="field--inline">
+          <input
+            type="checkbox"
+            checked={demolishedVisible}
+            onChange={(e) => useEditor.getState().setDemolishedVisible(e.target.checked)}
+          />
+          {t('tools.showDemolished')}
+        </label>
+      )}
       {layer.kind === 'base' && (
         <button
           className="tool-button"

@@ -86,6 +86,16 @@ describe('editor store', () => {
     expect(VARIANT_TOOLS.at(-1)).toBe('furniture')
     expect(BASE_TOOLS).not.toContain('furniture')
   })
+
+  it('hides and shows demolished walls, and shows them again when another project opens', () => {
+    editor().openProject(project(), {})
+    expect(editor().demolishedVisible).toBe(true)
+    editor().setDemolishedVisible(false)
+    expect(editor().demolishedVisible).toBe(false)
+    expect(editor().history?.past).toEqual([])
+    editor().openProject(project(), {})
+    expect(editor().demolishedVisible).toBe(true)
+  })
 })
 
 describe('tabs and the active apartment', () => {

@@ -8,7 +8,7 @@ import {
 import { FURNITURE_DRAG_TYPE } from '../catalog/furniture'
 import { useTranslation } from 'react-i18next'
 import { findVariant, resolvePlan, type LayerRef } from '../model/layers'
-import type { Point, Project, Unit } from '../model/types'
+import type { Opening, Point, Project, Unit, Wall } from '../model/types'
 import type { Viewport } from '../store/types'
 import { BackdropLayer } from './BackdropLayer'
 import './canvas.css'
@@ -41,6 +41,8 @@ export interface PlanCanvasProps {
   handTool?: boolean
   /** False leaves the walls out so the scan shows through. Omitted: walls are drawn. */
   wallsVisible?: boolean
+  /** False leaves out demolished walls and openings. Omitted: they are drawn. */
+  demolishedVisible?: boolean
   onViewportChange(viewport: Viewport): void
   onPointerDown(pointer: CanvasPointer): void
   onPointerMove(pointer: CanvasPointer): void
@@ -56,6 +58,8 @@ interface PanDrag {
   viewport: Viewport
 }
 
+const NO_WALLS: readonly Wall[] = []
+const NO_OPENINGS: readonly Opening[] = []
 const NO_IDS: ReadonlySet<string> = new Set()
 
 /** Opening id → colour of the apartment whose entrance it is. */
@@ -218,6 +222,7 @@ export function PlanCanvas(props: PlanCanvasProps) {
   const variant =
     props.layer.kind === 'variant' ? findVariant(props.project, props.layer.variantId) : undefined
   const wallsVisible = props.wallsVisible !== false
+  const demolishedVisible = props.demolishedVisible !== false
   return (
     <svg
       ref={svgRef}
@@ -241,7 +246,7 @@ export function PlanCanvas(props: PlanCanvasProps) {
         {wallsVisible && (
           <WallLayer
             walls={plan.walls}
-            demolished={plan.demolishedWalls}
+            demolished={demolishedVisible ? plan.demolishedWalls : NO_WALLS}
             newIds={variant ? plan.ownWallIds : NO_IDS}
             selected={selected}
           />
@@ -249,7 +254,7 @@ export function PlanCanvas(props: PlanCanvasProps) {
         <OpeningLayer
           walls={[...plan.walls, ...plan.demolishedWalls]}
           openings={plan.openings}
-          demolished={plan.demolishedOpenings}
+          demolished={demolishedVisible ? plan.demolishedOpenings : NO_OPENINGS}
           selected={selected}
           entrances={entranceColors(plan.units)}
           wallsHidden={!wallsVisible}

@@ -49,6 +49,8 @@ export interface EditorState {
   wallKind: WallKind
   /** Whether the canvas draws walls; off lets the scan show through (a view setting, not saved). */
   wallsVisible: boolean
+  /** Whether plans show demolished walls and openings (a view setting, not saved). */
+  demolishedVisible: boolean
   message: Message | null
   dialog: Dialog | null
   saveStatus: SaveStatus
@@ -76,6 +78,7 @@ export interface EditorActions {
   setViewport(viewport: Viewport): void
   setWallKind(kind: WallKind): void
   setWallsVisible(visible: boolean): void
+  setDemolishedVisible(visible: boolean): void
   showMessage(message: Message | null): void
   setDialog(dialog: Dialog | null): void
   setSaveStatus(status: SaveStatus): void
@@ -94,6 +97,7 @@ export const initialEditorState: EditorState = {
   viewport: { zoom: 0.05, panX: 0, panY: 0 },
   wallKind: 'exterior',
   wallsVisible: true,
+  demolishedVisible: true,
   message: null,
   dialog: null,
   saveStatus: 'idle',
@@ -184,6 +188,7 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   setViewport: (viewport) => set({ viewport }),
   setWallKind: (wallKind) => set({ wallKind }),
   setWallsVisible: (wallsVisible) => set({ wallsVisible }),
+  setDemolishedVisible: (demolishedVisible) => set({ demolishedVisible }),
   showMessage: (message) => set({ message }),
   setDialog: (dialog) => set({ dialog }),
   setSaveStatus: (saveStatus) => set({ saveStatus }),

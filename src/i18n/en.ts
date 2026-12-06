@@ -54,6 +54,7 @@ export const en = {
     upload: 'Upload scan',
     wallKind: 'Wall type',
     showWalls: 'Show walls',
+    showDemolished: 'Show demolished walls',
     demolish: 'Demolish',
     room: 'Room',
     apartment: 'Apartment',

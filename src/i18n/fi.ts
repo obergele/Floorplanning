@@ -57,6 +57,7 @@ export const fi: Messages = {
     upload: 'Tuo skannaus',
     wallKind: 'Seinätyyppi',
     showWalls: 'Näytä seinät',
+    showDemolished: 'Näytä puretut seinät',
     demolish: 'Purku',
     room: 'Huone',
     apartment: 'Asunto',

@@ -25,6 +25,7 @@ export function CompareView({
   const project = useEditor((s) => s.history?.present)
   const compare = useEditor((s) => s.compare)
   const viewport = useEditor((s) => s.viewport)
+  const demolishedVisible = useEditor((s) => s.demolishedVisible)
   if (!project || !compare) return null
 
   const columns = [
@@ -60,6 +61,7 @@ export function CompareView({
                 layer={variantLayer(variantId)}
                 imageUrl={imageUrl}
                 viewport={viewport}
+                demolishedVisible={demolishedVisible}
                 selection={NO_SELECTION}
                 overlay={NO_OVERLAY}
                 handTool

@@ -390,6 +390,27 @@ describe('Editor comparing plans', () => {
     if (!present) throw new Error('no project')
     expect(useEditor.getState().viewport).toEqual(fitBounds(projectBounds(present), size))
   })
+  it('hides demolished walls in the plan and in the comparison, without changing the plan', () => {
+    act(() =>
+      useEditor
+        .getState()
+        .update((p) =>
+          withPlan(
+            { ...p, base: { ...p.base, walls: [makeWall('w1', [0, 100], [4000, 100])] } },
+            { demolishedBaseWallIds: ['w1'] },
+          ),
+        ),
+    )
+    useEditor.getState().setLayer(variantLayer(PLAN_ID))
+    render(<Editor {...storage} />)
+    expect(screen.getAllByTestId('demolished-wall')).toHaveLength(1)
+    const before = useEditor.getState().history?.present
+    fireEvent.click(screen.getByLabelText('Show demolished walls'))
+    expect(screen.queryAllByTestId('demolished-wall')).toHaveLength(0)
+    expect(useEditor.getState().history?.present).toBe(before)
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    expect(screen.queryAllByTestId('demolished-wall')).toHaveLength(0)
+  })
 })
 
 it('shows the export dialog from the Export button', () => {

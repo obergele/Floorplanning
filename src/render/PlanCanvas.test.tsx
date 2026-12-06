@@ -377,6 +377,20 @@ describe('PlanCanvas', () => {
     expect(container.querySelector('.overlay-rotate-handle')).toHaveAttribute('cy', '240')
     expect(container.querySelector('.overlay-rotate-stem')).toHaveAttribute('y2', '240')
   })
+
+  it('can leave out demolished walls and openings, keeping everything that stands', () => {
+    renderCanvas({
+      layer: planLayer,
+      demolishedVisible: false,
+      project: withPlan(project, {
+        demolishedBaseWallIds: ['w2'],
+        demolishedBaseOpeningIds: ['o1'],
+      }),
+    })
+    expect(screen.queryAllByTestId('demolished-wall')).toHaveLength(0)
+    expect(screen.queryAllByTestId('demolished-opening')).toHaveLength(0)
+    expect(ids(screen.getAllByTestId('wall'))).toEqual(['w1'])
+  })
 })
 
 /**
