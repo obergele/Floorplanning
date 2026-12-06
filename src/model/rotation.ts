@@ -1,4 +1,4 @@
-import { rotate, scale, type Point } from '../geometry/vec'
+import { normalizeDegrees, rotate, scale, type Point } from '../geometry/vec'
 import { ok, type ModelResult } from './result'
 import type { Backdrop, FurnitureItem, Project, Room, Variant, Wall } from './types'
 
@@ -8,10 +8,6 @@ interface Box {
   maxX: number
   maxY: number
 }
-
-/** An angle in degrees brought into [0, 360). Angles already in range are returned as they are. */
-const normalizeDegrees = (degrees: number): number =>
-  degrees >= 0 && degrees < 360 ? degrees : ((degrees % 360) + 360) % 360
 
 /**
  * An angle turned a quarter turn clockwise, in [0, 360). Subtracting 270 is exact in floating
