@@ -1,3 +1,4 @@
+import type { LayerRef } from '../model/layers'
 import type { ModelResult } from '../model/result'
 import type { Point, Project, WallKind } from '../model/types'
 import type { OverlayShape } from '../render/overlay'
@@ -18,6 +19,10 @@ export interface ToolContext {
   readonly zoom: number
   readonly wallKind: WallKind
   readonly selection: readonly string[]
+  /** The tab being edited. Tools add to it and pick from it. */
+  readonly layer: LayerRef
+  /** The apartment the Apartment tool assigns rooms to, or null. */
+  readonly activeUnitId: string | null
   apply(op: (project: Project) => ModelResult): boolean
   preview(op: ((project: Project) => ModelResult) | null): void
   setSelection(ids: string[]): void

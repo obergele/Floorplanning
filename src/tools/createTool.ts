@@ -23,5 +23,10 @@ export function createTool(id: ToolId): Tool {
       return createCalibrateTool()
     case 'straighten':
       return createStraightenTool()
+    case 'demolish':
+    case 'room':
+    case 'apartment':
+      // Placeholders until Task 11 adds the Demolish, Room, and Apartment tools.
+      return createSelectTool()
   }
 }

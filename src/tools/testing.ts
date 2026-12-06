@@ -1,3 +1,4 @@
+import { BASE_LAYER, type LayerRef } from '../model/layers'
 import type { Project, WallKind } from '../model/types'
 import type { Dialog, Message, ToolId } from '../store/types'
 import type { ToolContext } from './types'
@@ -11,10 +12,18 @@ export interface TestToolState {
   tool: ToolId | null
 }
 
+export interface TestContextOptions {
+  zoom?: number
+  wallKind?: WallKind
+  /** Default: the Structure tab. */
+  layer?: LayerRef
+  activeUnitId?: string | null
+}
+
 /** An in-memory ToolContext that behaves like the store, for tool tests. */
 export function createTestContext(
   project: Project,
-  options: { zoom?: number; wallKind?: WallKind } = {},
+  options: TestContextOptions = {},
 ): { ctx: ToolContext; state: TestToolState } {
   const state: TestToolState = {
     project,
@@ -33,6 +42,8 @@ export function createTestContext(
     get selection() {
       return state.selection
     },
+    layer: options.layer ?? BASE_LAYER,
+    activeUnitId: options.activeUnitId ?? null,
     apply(op) {
       const result = op(state.project)
       if (!result.ok) {

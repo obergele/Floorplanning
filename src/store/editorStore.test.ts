@@ -1,10 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { BASE_LAYER, variantLayer } from '../model/layers'
+import { emptyVariant } from '../model/project'
 import { fail, ok } from '../model/result'
-import { makeProject, makeWall } from '../model/testing'
+import { makeProject, makeWall, PLAN_ID, withPlan } from '../model/testing'
+import type { Unit } from '../model/types'
 import { resetEditor, selectRenderedProject, useEditor } from './editorStore'
+import { BASE_TOOLS, toolsForLayer, VARIANT_TOOLS } from './types'
 
 const project = () => makeProject({ walls: [makeWall('w1', [0, 0], [1000, 0])] })
 const present = () => useEditor.getState().history?.present
+const editor = () => useEditor.getState()
+const planLayer = variantLayer(PLAN_ID)
+const unit: Unit = { id: 'u1', name: 'Apartment A', color: '#2563eb' }
 
 beforeEach(() => resetEditor())
 
@@ -60,5 +67,103 @@ describe('editor store', () => {
     const blob = new Blob(['x'], { type: 'image/png' })
     useEditor.getState().addImage('img1', blob)
     expect(useEditor.getState().images.img1).toBe(blob)
+  })
+})
+
+describe('tabs and the active apartment', () => {
+  it('lists the tools each tab offers', () => {
+    expect(toolsForLayer(BASE_LAYER)).toBe(BASE_TOOLS)
+    expect(toolsForLayer(planLayer)).toBe(VARIANT_TOOLS)
+    expect(BASE_TOOLS).toEqual([
+      'select',
+      'wall',
+      'rectangle',
+      'door',
+      'window',
+      'calibrate',
+      'straighten',
+    ])
+    expect(VARIANT_TOOLS).toEqual([
+      'select',
+      'wall',
+      'rectangle',
+      'door',
+      'window',
+      'demolish',
+      'room',
+      'apartment',
+    ])
+  })
+
+  it('starts in the Structure tab and returns there when a project opens', () => {
+    expect(editor().layer).toEqual(BASE_LAYER)
+    expect(editor().activeUnitId).toBe(null)
+    editor().openProject(project(), {})
+    editor().setLayer(planLayer)
+    expect(editor().layer).toEqual(planLayer)
+    editor().openProject(project(), {})
+    expect(editor().layer).toEqual(BASE_LAYER)
+  })
+
+  it('switches tabs, keeping a tool the tab offers and clearing the selection and preview', () => {
+    editor().openProject(project(), {})
+    editor().setTool('wall')
+    editor().setSelection(['w1'])
+    editor().setPreview(project())
+    editor().setLayer(planLayer)
+    expect(editor().layer).toEqual(planLayer)
+    expect(editor().tool).toBe('wall')
+    expect(editor().selection).toEqual([])
+    expect(editor().preview).toBe(null)
+  })
+
+  it('falls back to the Select tool when the new tab does not offer the current one', () => {
+    editor().openProject(project(), {})
+    editor().setTool('calibrate')
+    editor().setLayer(planLayer)
+    expect(editor().tool).toBe('select')
+    editor().setTool('room')
+    editor().setLayer(BASE_LAYER)
+    expect(editor().tool).toBe('select')
+  })
+
+  it('ignores a plan that does not exist', () => {
+    editor().openProject(project(), {})
+    editor().setLayer(variantLayer('missing'))
+    expect(editor().layer).toEqual(BASE_LAYER)
+  })
+
+  it('clears the active apartment when the tab changes', () => {
+    editor().openProject(withPlan(project(), { units: [unit] }), {})
+    editor().setLayer(planLayer)
+    editor().setActiveUnit('u1')
+    expect(editor().activeUnitId).toBe('u1')
+    editor().setLayer(BASE_LAYER)
+    expect(editor().activeUnitId).toBe(null)
+  })
+
+  it('returns to the Structure tab when undo removes the active plan', () => {
+    editor().openProject(project(), {})
+    editor().apply((p) => ok({ ...p, variants: [...p.variants, emptyVariant('v2', 'Plan A')] }))
+    editor().setLayer(variantLayer('v2'))
+    editor().setTool('demolish')
+    editor().undo()
+    expect(editor().layer).toEqual(BASE_LAYER)
+    expect(editor().tool).toBe('select')
+    editor().redo()
+    expect(present()?.variants).toHaveLength(2)
+    expect(editor().layer).toEqual(BASE_LAYER)
+  })
+
+  it('forgets the active apartment when it is deleted, and keeps the plan', () => {
+    editor().openProject(withPlan(project(), { units: [unit] }), {})
+    editor().setLayer(planLayer)
+    editor().setActiveUnit('u1')
+    editor().update((p) => withPlan(p, { units: [] }))
+    expect(editor().activeUnitId).toBe(null)
+    expect(editor().layer).toEqual(planLayer)
+    editor().undo()
+    expect(present()?.variants[0].units).toEqual([unit])
+    expect(editor().activeUnitId).toBe(null)
   })
 })
