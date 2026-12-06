@@ -2,7 +2,8 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { loadProjectData } from './migrate'
 import { makeOpening, makeProject, makeWall } from './testing'
-import { SCHEMA_VERSION, WALL_KINDS } from './types'
+import { OPENING_KINDS, SCHEMA_VERSION, WALL_KINDS, type Project, type Variant } from './types'
+import { UNIT_COLORS } from './units'
 
 const coord = fc.integer({ min: -1_000_000, max: 1_000_000 })
 const point = fc.record({ x: coord, y: coord })
@@ -13,6 +14,58 @@ const wallArb = fc.record({
   thickness: fc.integer({ min: 1, max: 1000 }),
   height: fc.integer({ min: 1, max: 10_000 }),
   kind: fc.constantFrom(...WALL_KINDS),
+})
+const openingArb = fc.record({
+  id: fc.uuid(),
+  wallId: fc.uuid(),
+  kind: fc.constantFrom(...OPENING_KINDS),
+  offset: fc.nat({ max: 100_000 }),
+  width: fc.integer({ min: 1, max: 5000 }),
+  height: fc.integer({ min: 1, max: 5000 }),
+  sill: fc.nat({ max: 3000 }),
+  hinge: fc.constantFrom<'a' | 'b'>('a', 'b'),
+  swing: fc.constantFrom<'left' | 'right'>('left', 'right'),
+})
+const unitArb = fc.record(
+  {
+    id: fc.uuid(),
+    name: fc.string(),
+    color: fc.constantFrom(...UNIT_COLORS),
+    entranceOpeningId: fc.uuid(),
+  },
+  { requiredKeys: ['id', 'name', 'color'] },
+)
+const roomArb = fc.record(
+  {
+    id: fc.uuid(),
+    name: fc.string(),
+    polygon: fc.array(point, { minLength: 3, maxLength: 8 }),
+    unitId: fc.uuid(),
+  },
+  { requiredKeys: ['id', 'name', 'polygon'] },
+)
+const furnitureArb = fc.record(
+  {
+    id: fc.uuid(),
+    catalogId: fc.constantFrom('sofa', 'bed', 'table'),
+    position: point,
+    rotationDeg: fc.integer({ min: -180, max: 180 }),
+    width: fc.integer({ min: 1, max: 5000 }),
+    depth: fc.integer({ min: 1, max: 5000 }),
+    label: fc.string(),
+  },
+  { requiredKeys: ['id', 'catalogId', 'position', 'rotationDeg', 'width', 'depth'] },
+)
+const variantArb: fc.Arbitrary<Variant> = fc.record({
+  id: fc.uuid(),
+  name: fc.string(),
+  demolishedBaseWallIds: fc.array(fc.uuid(), { maxLength: 4 }),
+  demolishedBaseOpeningIds: fc.array(fc.uuid(), { maxLength: 4 }),
+  walls: fc.array(wallArb, { maxLength: 4 }),
+  openings: fc.array(openingArb, { maxLength: 4 }),
+  units: fc.array(unitArb, { maxLength: 3 }),
+  rooms: fc.array(roomArb, { maxLength: 4 }),
+  furniture: fc.array(furnitureArb, { maxLength: 3 }),
 })
 
 const viaJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value))
@@ -58,6 +111,15 @@ describe('loadProjectData', () => {
     fc.assert(
       fc.property(fc.array(wallArb, { maxLength: 20 }), (walls) => {
         const p = makeProject({ walls })
+        expect(loadProjectData(viaJson(p))).toEqual({ ok: true, project: p })
+      }),
+    )
+  })
+
+  it('round-trips arbitrary plans through JSON', () => {
+    fc.assert(
+      fc.property(fc.array(variantArb, { minLength: 1, maxLength: 3 }), (variants) => {
+        const p: Project = { ...makeProject(), variants }
         expect(loadProjectData(viaJson(p))).toEqual({ ok: true, project: p })
       }),
     )
