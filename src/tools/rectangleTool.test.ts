@@ -22,6 +22,23 @@ describe('rectangle tool', () => {
     expect(state.project.base.walls).toHaveLength(4)
   })
 
+  it('selects the four new walls, so the panel shows them', () => {
+    const { ctx, state, tool } = setup()
+    tool.pointerDown(at(0, 0), ctx)
+    tool.pointerUp(at(4000, 3000), ctx)
+    expect(state.selection).toEqual(['w1', 'w2', 'w3', 'w4'])
+    expect(state.project.base.walls.map((w) => w.id)).toEqual(['w1', 'w2', 'w3', 'w4'])
+  })
+
+  it('selects no wall while walls are hidden', () => {
+    const { ctx, state } = createTestContext(makeProject(), { wallsVisible: false })
+    const tool = createRectangleTool(sequentialIds('w'))
+    tool.pointerDown(at(0, 0), ctx)
+    tool.pointerUp(at(4000, 3000), ctx)
+    expect(state.project.base.walls).toHaveLength(4)
+    expect(state.selection).toEqual([])
+  })
+
   it('ignores a click without a drag', () => {
     const { ctx, state, tool } = setup()
     tool.pointerDown(at(100, 100), ctx)

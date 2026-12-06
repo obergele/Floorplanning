@@ -23,6 +23,25 @@ const type = (tool: Tool, ctx: ToolContext, keys: string[]) =>
   keys.forEach((key) => tool.keyDown({ key }, ctx))
 
 describe('wall tool', () => {
+  it('selects each wall as it is drawn, so the panel shows it', () => {
+    const { ctx, state, tool } = setup()
+    click(tool, ctx, 0, 0)
+    expect(state.selection).toEqual([])
+    click(tool, ctx, 3000, 0)
+    expect(state.selection).toEqual(['w1'])
+    click(tool, ctx, 3000, 2000)
+    expect(state.selection).toEqual(['w2'])
+  })
+
+  it('selects no wall while walls are hidden', () => {
+    const { ctx, state } = createTestContext(makeProject(), { wallsVisible: false })
+    const tool = createWallTool(sequentialIds('w'))
+    click(tool, ctx, 0, 0)
+    click(tool, ctx, 3000, 0)
+    expect(state.project.base.walls).toHaveLength(1)
+    expect(state.selection).toEqual([])
+  })
+
   it('draws a chain of walls using snapping and the chosen wall type', () => {
     const { ctx, state, tool } = setup()
     click(tool, ctx, 0, 0)
