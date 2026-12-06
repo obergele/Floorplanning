@@ -211,6 +211,21 @@ function ProjectSection({ project }: { project: Project }) {
         <button onClick={() => apply((p) => applyHeightToAllWalls(p, p.defaultWallHeight))}>
           {t('props.applyAll')}
         </button>
+        <NumberField
+          label={t('props.defaultDoorWidth')}
+          values={[project.defaultDoorWidth]}
+          suggestions={DOOR_WIDTH_PRESETS}
+          onCommit={(defaultDoorWidth) =>
+            apply((p) => updateProjectSettings(p, { defaultDoorWidth }))
+          }
+        />
+        <NumberField
+          label={t('props.defaultWindowWidth')}
+          values={[project.defaultWindowWidth]}
+          onCommit={(defaultWindowWidth) =>
+            apply((p) => updateProjectSettings(p, { defaultWindowWidth }))
+          }
+        />
       </section>
       <section className="props-section">
         <h3>{t('props.scan')}</h3>

@@ -6,8 +6,12 @@ export type LoadResult = { ok: true; project: Project } | { ok: false; error: Lo
 
 type RawProject = Record<string, unknown>
 
-/** migrations[n] converts a schema-version-n project into version n + 1. Empty until version 2. */
-const migrations: Record<number, (raw: RawProject) => RawProject> = {}
+/** migrations[n] converts a schema-version-n project into version n + 1. */
+const migrations: Record<number, (raw: RawProject) => RawProject> = {
+  // Version 2 (M3) adds the project's default door and window widths. The values are written out
+  // rather than taken from OPENING_DEFAULTS, so that old files keep migrating to the same result.
+  1: (raw) => ({ ...raw, schemaVersion: 2, defaultDoorWidth: 900, defaultWindowWidth: 1200 }),
+}
 
 export function loadProjectData(raw: unknown): LoadResult {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {

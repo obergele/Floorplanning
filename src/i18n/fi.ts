@@ -275,6 +275,8 @@ export const fi: Messages = {
     project: 'Projekti',
     defaultHeight: 'Seinien oletuskorkeus (mm)',
     applyAll: 'Käytä kaikkiin seiniin',
+    defaultDoorWidth: 'Ovien oletusleveys (mm)',
+    defaultWindowWidth: 'Ikkunoiden oletusleveys (mm)',
     scan: 'Skannaus',
     showScan: 'Näytä skannaus',
     opacity: 'Skannauksen peittävyys',

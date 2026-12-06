@@ -97,6 +97,26 @@ describe('PropertiesPanel in the Structure tab', () => {
     expect(present().base.walls.map((w) => w.id)).toEqual(['w1'])
     expect(useEditor.getState().selection).toEqual([])
   })
+
+  it('sets the default door and window widths under the wall height', async () => {
+    render(<PropertiesPanel />)
+    const height = screen.getByLabelText('Default wall height (mm)')
+    const door = screen.getByLabelText('Default door width (mm)')
+    const windowField = screen.getByLabelText('Default window width (mm)')
+    // The widths follow the wall height in the panel.
+    expect(height.compareDocumentPosition(door) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(
+      door.compareDocumentPosition(windowField) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(door).toHaveValue('900')
+    await userEvent.clear(door)
+    await userEvent.type(door, '800{Enter}')
+    expect(present().defaultDoorWidth).toBe(800)
+    expect(windowField).toHaveValue('1200')
+    await userEvent.clear(windowField)
+    await userEvent.type(windowField, '1500{Enter}')
+    expect(present().defaultWindowWidth).toBe(1500)
+  })
 })
 
 /** The first plan ("Current") of the open project. */

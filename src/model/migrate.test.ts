@@ -124,4 +124,23 @@ describe('loadProjectData', () => {
       }),
     )
   })
+
+  it('migrates version 1 projects, adding the built-in door and window widths', () => {
+    const p = makeProject({
+      walls: [makeWall('w1', [0, 0], [1000, 0])],
+      openings: [makeOpening('o1', 'w1')],
+    })
+    const v1 = viaJson(p) as Record<string, unknown>
+    v1.schemaVersion = 1
+    delete v1.defaultDoorWidth
+    delete v1.defaultWindowWidth
+    expect(loadProjectData(v1)).toEqual({ ok: true, project: p })
+    expect(p).toMatchObject({ schemaVersion: 2, defaultDoorWidth: 900, defaultWindowWidth: 1200 })
+  })
+
+  it('rejects a version 2 project without the default widths', () => {
+    const missing = viaJson(makeProject()) as Record<string, unknown>
+    delete missing.defaultDoorWidth
+    expect(loadProjectData(missing)).toEqual({ ok: false, error: 'invalidProject' })
+  })
 })

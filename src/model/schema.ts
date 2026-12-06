@@ -79,13 +79,15 @@ const backdrop = z.object({
 })
 
 export const projectSchema = z.object({
-  schemaVersion: z.literal(1),
+  schemaVersion: z.literal(2),
   id,
   name: z.string(),
   createdAt: z.string(),
   updatedAt: z.string(),
   northAngle: z.number(),
   defaultWallHeight: positiveMm,
+  defaultDoorWidth: positiveMm,
+  defaultWindowWidth: positiveMm,
   backdrop: backdrop.optional(),
   base: z.object({ walls: z.array(wall), openings: z.array(opening) }),
   variants: z.array(variant).min(1),

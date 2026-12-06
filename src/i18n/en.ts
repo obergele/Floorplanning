@@ -269,6 +269,8 @@ export const en = {
     project: 'Project',
     defaultHeight: 'Default wall height (mm)',
     applyAll: 'Apply to all walls',
+    defaultDoorWidth: 'Default door width (mm)',
+    defaultWindowWidth: 'Default window width (mm)',
     scan: 'Scan',
     showScan: 'Show scan',
     opacity: 'Scan opacity',

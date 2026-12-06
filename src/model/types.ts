@@ -2,7 +2,7 @@ import type { Mm, Point } from '../geometry/vec'
 
 export type { Mm, Point }
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 export type WallKind = 'exterior' | 'loadBearing' | 'partition'
 export const WALL_KINDS: readonly WallKind[] = ['exterior', 'loadBearing', 'partition']
@@ -100,6 +100,10 @@ export interface Project {
   updatedAt: string
   northAngle: number
   defaultWallHeight: Mm
+  /** Width of new doors. */
+  defaultDoorWidth: Mm
+  /** Width of new windows. */
+  defaultWindowWidth: Mm
   backdrop?: Backdrop
   base: Structure
   variants: Variant[]

@@ -53,6 +53,14 @@ function replaceOpenings(
   )
 }
 
+/** A new opening's size: the project's width for doors and windows, built-in defaults otherwise. */
+function newOpeningSize(project: Project, kind: OpeningKind): { width: Mm; height: Mm; sill: Mm } {
+  const defaults = OPENING_DEFAULTS[kind]
+  if (kind === 'door') return { ...defaults, width: project.defaultDoorWidth }
+  if (kind === 'window') return { ...defaults, width: project.defaultWindowWidth }
+  return defaults
+}
+
 /** Adds an opening to the layer. The wall must stand in the layer's plan. */
 export function addOpening(
   project: Project,
@@ -67,10 +75,10 @@ export function addOpening(
   const wall = plan.walls.find((w) => w.id === wallId)
   if (!wall) return fail('unknownElement')
   const len = wallLength(wall)
-  const defaults = OPENING_DEFAULTS[kind]
-  if (defaults.width > len) return fail('openingDoesNotFit')
-  const offset = centredOffset(along, defaults.width, len)
-  if (overlaps(plan.openings, wallId, offset, offset + defaults.width)) {
+  const size = newOpeningSize(project, kind)
+  if (size.width > len) return fail('openingDoesNotFit')
+  const offset = centredOffset(along, size.width, len)
+  if (overlaps(plan.openings, wallId, offset, offset + size.width)) {
     return fail('openingOverlaps')
   }
   const opening: Opening = {
@@ -78,9 +86,9 @@ export function addOpening(
     wallId,
     kind,
     offset,
-    width: defaults.width,
-    height: defaults.height,
-    sill: defaults.sill,
+    width: size.width,
+    height: size.height,
+    sill: size.sill,
     hinge: 'a',
     swing: 'left',
   }
