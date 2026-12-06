@@ -1,6 +1,6 @@
 import i18n from '../i18n'
 import type { Autosaver } from '../io/autosave'
-import { safeFileName, saveFile, type FileHandleLike } from '../io/fileAccess'
+import { safeFileName, saveFile, type FileHandleLike, type SavedFile } from '../io/fileAccess'
 import { PROJECT_FILE_EXTENSION, readProjectFile, writeProjectFile } from '../io/projectFile'
 import type { ProjectRepo, ProjectSummary } from '../io/projectRepo'
 import { newId } from '../model/ids'
@@ -58,11 +58,10 @@ export async function openProjectFile(
   return null
 }
 
-export async function saveProjectFile(
-  handle: FileHandleLike | null,
-): Promise<FileHandleLike | null> {
+/** Saves the open project to a file; null when there is no project or the user cancels. */
+export async function saveProjectFile(handle: FileHandleLike | null): Promise<SavedFile | null> {
   const { history, images } = useEditor.getState()
-  if (!history) return handle
+  if (!history) return null
   const project = history.present
   return saveFile(
     () => writeProjectFile(project, images),

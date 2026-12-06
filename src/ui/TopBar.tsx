@@ -70,7 +70,15 @@ export function TopBar({
 
   const save = async () => {
     try {
-      fileHandle.current = await saveProjectFile(fileHandle.current)
+      const saved = await saveProjectFile(fileHandle.current)
+      if (!saved) return
+      fileHandle.current = saved.handle
+      // Saving to the same file again shows no dialog, so say each time where the file went.
+      editor().showMessage({
+        key: saved.handle ? 'messages.savedToFile' : 'messages.downloadedFile',
+        params: { name: saved.name },
+        tone: 'info',
+      })
     } catch {
       // The file may have been moved or locked; ask where to save next time instead of failing again.
       fileHandle.current = null

@@ -173,6 +173,8 @@ export const fi: Messages = {
     loadBearingDemolished:
       'Tämä on kantava seinä. Varmista rakennesuunnittelijalta ennen sen purkamista.',
     entranceAdded: 'Sisäänkäynti lisätty asunnolle {{name}}.',
+    savedToFile: 'Tallennettu tiedostoon {{name}}.',
+    downloadedFile: 'Tiedosto {{name}} tallennettiin latauksiin.',
   },
   errors: {
     zeroLengthWall: 'Seinä tarvitsee kaksi eri pistettä.',

@@ -10,6 +10,7 @@ const build = () => vi.fn(async () => new Blob(['x']))
 
 function recordingHandle(calls: string[]): FileHandleLike {
   return {
+    name: 'Picked.floorplan',
     createWritable: async () => ({
       write: async () => {
         calls.push('write')
@@ -30,11 +31,14 @@ describe('safeFileName', () => {
 })
 
 describe('saveFile', () => {
-  it('writes back to a known file handle', async () => {
+  it('writes back to a known file handle, under the name the file already has', async () => {
     const write = vi.fn(async () => {})
     const close = vi.fn(async () => {})
-    const handle = { createWritable: async () => ({ write, close }) }
-    expect(await saveFile(build(), 'Plan.floorplan', handle)).toBe(handle)
+    const handle = { name: 'Old name.floorplan', createWritable: async () => ({ write, close }) }
+    expect(await saveFile(build(), 'Plan.floorplan', handle)).toEqual({
+      name: 'Old name.floorplan',
+      handle,
+    })
     expect(write).toHaveBeenCalledTimes(1)
     expect(close).toHaveBeenCalledTimes(1)
   })
@@ -51,7 +55,10 @@ describe('saveFile', () => {
       calls.push('build')
       return new Blob(['x'])
     })
-    expect(await saveFile(blob, 'Plan.floorplan', null)).toBe(handle)
+    expect(await saveFile(blob, 'Plan.floorplan', null)).toEqual({
+      name: 'Picked.floorplan',
+      handle,
+    })
     expect(calls).toEqual(['pick', 'build', 'write', 'close'])
   })
 
@@ -69,7 +76,10 @@ describe('saveFile', () => {
   it('downloads when the File System Access API is missing', async () => {
     Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:test'), revokeObjectURL: vi.fn() })
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    expect(await saveFile(build(), 'Plan.floorplan', null)).toBe(null)
+    expect(await saveFile(build(), 'Plan.floorplan', null)).toEqual({
+      name: 'Plan.floorplan',
+      handle: null,
+    })
     expect(click).toHaveBeenCalledTimes(1)
   })
 })
