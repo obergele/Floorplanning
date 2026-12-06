@@ -1,6 +1,6 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { polygonCentroid } from '../geometry/polygon'
+import { interiorPoint } from '../geometry/polygon'
 import { findEnclosedSpace } from '../geometry/roomFill'
 import { formatArea, formatLength, formatNumber } from '../i18n/format'
 import { useLanguage } from '../i18n/useLanguage'
@@ -462,9 +462,9 @@ function RoomSection({ plan, rooms }: { plan: Variant; rooms: Room[] }) {
     const project = useEditor.getState().history?.present
     if (!project) return
     const walls = resolvePlan(project, variantLayer(plan.id)).walls
-    const fill = findEnclosedSpace(polygonCentroid(room.polygon), walls)
+    const fill = findEnclosedSpace(interiorPoint(room.polygon), walls)
     if (!fill.ok) {
-      // Also when the centre lies inside a wall: either way the walls give no outline to fit.
+      // Also when that point lies inside a wall: either way the walls give no outline to fit.
       useEditor.getState().showMessage({ key: 'messages.refitNotEnclosed', tone: 'warning' })
       return
     }

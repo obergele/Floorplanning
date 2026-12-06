@@ -42,6 +42,60 @@ export function polygonCentroid(points: readonly Point[]): Point {
   return { x: origin.x + sx / (3 * area2), y: origin.y + sy / (3 * area2) }
 }
 
+/**
+ * A point inside the outline, e.g. for a room's label or for rerunning room detection: the
+ * centroid when it lies inside and not on an edge (a concave outline such as an L or a U can have
+ * its centroid outside itself). Otherwise the middle of the widest inside stretch (even-odd) of the
+ * horizontal line through the centroid. A line level with a corner could run along an edge or
+ * pass through a corner, so then the line moves halfway to the next corner level on either side,
+ * whichever gives the wider stretch; it then crosses edges only between their ends. An outline
+ * without area gives its centroid.
+ */
+export function interiorPoint(points: readonly Point[]): Point {
+  const centroid = polygonCentroid(points)
+  if (pointInPolygon(centroid, points) && !onOutline(centroid, points)) return centroid
+  const levels = [...new Set(points.map((p) => p.y))].sort((a, b) => a - b)
+  const at = levels.indexOf(centroid.y)
+  const lines =
+    at === -1
+      ? [centroid.y]
+      : [levels[at - 1], levels[at + 1]]
+          .filter((level) => level !== undefined)
+          .map((level) => (level + centroid.y) / 2)
+  let best = centroid
+  let widest = 0
+  for (const y of lines) {
+    const xs = crossings(points, y)
+    for (let i = 0; i + 1 < xs.length; i += 2) {
+      if (xs[i + 1] - xs[i] > widest) {
+        widest = xs[i + 1] - xs[i]
+        best = { x: (xs[i] + xs[i + 1]) / 2, y }
+      }
+    }
+  }
+  return best
+}
+
+/** Sorted x of every point where an edge crosses the line at height y; an even count. */
+function crossings(points: readonly Point[], y: number): number[] {
+  const xs: number[] = []
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i]
+    const b = points[(i + 1) % points.length]
+    // Half-open: a corner on the line counts as past it. Then the crossings pair up, and an edge
+    // along the line never counts.
+    if (a.y < y !== b.y < y) xs.push(a.x + ((y - a.y) * (b.x - a.x)) / (b.y - a.y))
+  }
+  return xs.sort((p, q) => p - q)
+}
+
+/** Whether p lies exactly on one of the outline's edges. */
+const onOutline = (p: Point, points: readonly Point[]): boolean =>
+  points.some((a, i) => {
+    const b = points[(i + 1) % points.length]
+    return orientation(a, b, p) === 0 && withinBox(a, b, p)
+  })
+
 /** Even-odd ray casting. Points exactly on the outline may count as either side. */
 export function pointInPolygon(p: Point, points: readonly Point[]): boolean {
   let inside = false

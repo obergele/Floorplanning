@@ -1,6 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import {
+  interiorPoint,
   isSimplePolygon,
   pointInPolygon,
   polygonArea,
@@ -125,6 +126,107 @@ describe('polygonCentroid', () => {
           expect(c.y).toBeCloseTo(y + h / 2, 6)
         },
       ),
+    )
+  })
+})
+
+describe('interiorPoint', () => {
+  /** Inside, and so are the points 1 mm away on both axes: not on (or next to) an edge. */
+  const wellInside = (p: Point, points: readonly Point[]) =>
+    [
+      p,
+      ...[-1, 1].flatMap((d) => [
+        { x: p.x + d, y: p.y },
+        { x: p.x, y: p.y + d },
+      ]),
+    ].every((q) => pointInPolygon(q, points))
+
+  it('is the centroid of a convex outline', () => {
+    expect(interiorPoint(rect)).toEqual(polygonCentroid(rect))
+  })
+
+  it('finds a point inside an L whose centroid lies outside it', () => {
+    // Arms (0,0)–(4000,1000) and (0,0)–(1000,4000): the centroid (1357, 1357) is in neither.
+    const lShape = poly([0, 0], [4000, 0], [4000, 1000], [1000, 1000], [1000, 4000], [0, 4000])
+    const centroid = polygonCentroid(lShape)
+    expect(pointInPolygon(centroid, lShape)).toBe(false)
+    const p = interiorPoint(lShape)
+    expect(p).not.toEqual(centroid)
+    expect(wellInside(p, lShape)).toBe(true)
+  })
+
+  it('finds a point inside a U open at the top', () => {
+    // The centroid (1500, 1643) lies in the notch between the arms.
+    const uShape = poly(
+      [0, 0],
+      [1000, 0],
+      [1000, 2000],
+      [2000, 2000],
+      [2000, 0],
+      [3000, 0],
+      [3000, 3000],
+      [0, 3000],
+    )
+    expect(pointInPolygon(polygonCentroid(uShape), uShape)).toBe(false)
+    expect(wellInside(interiorPoint(uShape), uShape)).toBe(true)
+  })
+
+  it('finds a point inside when the line through the centroid meets a corner', () => {
+    // Symmetric about y = 1500, so the centroid (1083, 1500) is level with the notch's tip.
+    const notched = poly([0, 0], [3000, 0], [1000, 1500], [3000, 3000], [0, 3000])
+    const centroid = polygonCentroid(notched)
+    expect(centroid.y).toBe(1500)
+    expect(pointInPolygon(centroid, notched)).toBe(false)
+    expect(wellInside(interiorPoint(notched), notched)).toBe(true)
+  })
+
+  it('finds a point off the edges when the centroid lies on an edge', () => {
+    // The centroid (1500, 2000) is on the edge (1000,2000)–(4000,2000), yet counts as inside.
+    const lShape = poly([0, 0], [1000, 0], [1000, 2000], [4000, 2000], [4000, 3000], [0, 3000])
+    expect(polygonCentroid(lShape)).toEqual({ x: 1500, y: 2000 })
+    expect(pointInPolygon(polygonCentroid(lShape), lShape)).toBe(true)
+    expect(wellInside(interiorPoint(lShape), lShape)).toBe(true)
+
+    // Upside down: the centroid (1500, 1000) counts as outside, and the inside part of the line
+    // y = 1000 has its middle (2000, 1000) on the edge (4000,1000)–(1000,1000).
+    const flipped = poly([0, 0], [4000, 0], [4000, 1000], [1000, 1000], [1000, 3000], [0, 3000])
+    expect(polygonCentroid(flipped)).toEqual({ x: 1500, y: 1000 })
+    expect(pointInPolygon(polygonCentroid(flipped), flipped)).toBe(false)
+    expect(wellInside(interiorPoint(flipped), flipped)).toBe(true)
+  })
+
+  it('falls back to the centroid for an outline without area', () => {
+    const flat = poly([0, 0], [1000, 0], [2000, 0])
+    expect(interiorPoint(flat)).toEqual(polygonCentroid(flat))
+  })
+
+  it('lies inside any star-shaped outline', () => {
+    // Corners at increasing angles around a centre, at least 4 of them and less than half a turn
+    // apart, make a simple polygon; varied radii make it concave.
+    const starPolygon = fc
+      .integer({ min: 4, max: 16 })
+      .chain((n) =>
+        fc.tuple(
+          fc.record({ x: coord, y: coord }),
+          fc.array(fc.double({ min: 0, max: 0.9, noNaN: true }), { minLength: n, maxLength: n }),
+          fc.array(fc.integer({ min: 100, max: 10_000 }), { minLength: n, maxLength: n }),
+        ),
+      )
+      .map(([centre, jitters, radii]) =>
+        jitters.map((jitter, i) => {
+          const angle = ((i + jitter) * 2 * Math.PI) / jitters.length
+          return {
+            x: Math.round(centre.x + radii[i] * Math.cos(angle)),
+            y: Math.round(centre.y + radii[i] * Math.sin(angle)),
+          }
+        }),
+      )
+    fc.assert(
+      fc.property(starPolygon, (points) => {
+        fc.pre(isSimplePolygon(points)) // rounding to whole mm can rarely make edges touch
+        expect(pointInPolygon(interiorPoint(points), points)).toBe(true)
+      }),
+      { numRuns: 1000 }, // only about 1 in 15 has its centroid outside
     )
   })
 })

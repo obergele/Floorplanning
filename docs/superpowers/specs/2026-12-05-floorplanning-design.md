@@ -341,7 +341,7 @@ The implementation plan for M3 fixes the default sizes.
 
 A room's polygon is stored when it is created. It does not follow later wall
 edits. The user can drag its corners, or use **Refit to walls**, which reruns
-detection from the room's centroid.
+detection from a point inside the room.
 
 ### Hint bar
 

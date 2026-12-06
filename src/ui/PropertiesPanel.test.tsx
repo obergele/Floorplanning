@@ -271,6 +271,50 @@ describe('PropertiesPanel in a plan tab', () => {
     expect(roomArea(room('r1'))).toBe(3900 * 2900)
   })
 
+  it('refits an L-shaped room whose centroid lies in the neighbouring room', async () => {
+    // A 4 m square split by inner walls into an L (top and left) and a square room (bottom right).
+    resetEditor()
+    const project = withPlan(
+      makeProject({
+        walls: [
+          makeWall('w1', [0, 0], [4000, 0]),
+          makeWall('w2', [4000, 0], [4000, 4000]),
+          makeWall('w3', [4000, 4000], [0, 4000]),
+          makeWall('w4', [0, 4000], [0, 0]),
+          makeWall('w5', [1000, 4000], [1000, 1000]),
+          makeWall('w6', [1000, 1000], [4000, 1000]),
+        ],
+      }),
+      {
+        rooms: [
+          // Drawn on the centre lines: 7 m², centroid (1357, 1357), which is in r2's space.
+          makeRoom('r1', [
+            [0, 0],
+            [4000, 0],
+            [4000, 1000],
+            [1000, 1000],
+            [1000, 4000],
+            [0, 4000],
+          ]),
+          makeRoom('r2', [
+            [1050, 1050],
+            [3950, 1050],
+            [3950, 3950],
+            [1050, 3950],
+          ]),
+        ],
+      },
+    )
+    useEditor.getState().openProject(project, {})
+    useEditor.getState().setLayer(variantLayer(PLAN_ID))
+    useEditor.getState().setSelection(['r1'])
+    render(<PropertiesPanel />)
+    await userEvent.click(screen.getByRole('button', { name: 'Refit to walls' }))
+    // Inner faces of the 100 mm walls: 3900 × 900 across the top plus 900 × 3000 down the left.
+    expect(room('r1').polygon).toHaveLength(6)
+    expect(roomArea(room('r1'))).toBe(3900 * 900 + 900 * 3000)
+  })
+
   it('explains when a room cannot be refitted', async () => {
     openPlan()
     useEditor.getState().setSelection(['r2'])

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { pointInPolygon } from '../geometry/polygon'
 import { BASE_LAYER, variantLayer } from '../model/layers'
 import { makeOpening, makeProject, makeRoom, makeWall, PLAN_ID, withPlan } from '../model/testing'
 import { PlanCanvas, type PlanCanvasProps } from './PlanCanvas'
@@ -228,6 +229,24 @@ describe('PlanCanvas', () => {
     const entrance = screen.getByTestId('opening')
     expect(entrance).toHaveClass('is-entrance')
     expect(entrance).toHaveAttribute('stroke', '#db2777')
+  })
+
+  it('labels an L-shaped room inside the room, not at its centroid outside it', () => {
+    const lShape: [number, number][] = [
+      [0, 0],
+      [4000, 0],
+      [4000, 1000],
+      [1000, 1000],
+      [1000, 4000],
+      [0, 4000],
+    ]
+    renderCanvas({
+      layer: planLayer,
+      project: withPlan(project, { rooms: [makeRoom('r1', lShape, { name: 'Hall' })] }),
+    })
+    const label = screen.getByTestId('room-label')
+    const at = { x: Number(label.getAttribute('x')), y: Number(label.getAttribute('y')) }
+    expect(pointInPolygon(at, makeRoom('r1', lShape).polygon)).toBe(true)
   })
 
   it('draws demolished openings, and rooms outside any apartment in grey', () => {

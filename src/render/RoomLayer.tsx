@@ -1,4 +1,4 @@
-import { polygonCentroid } from '../geometry/polygon'
+import { interiorPoint } from '../geometry/polygon'
 import { toPointsAttr } from '../geometry/wallShape'
 import { formatArea } from '../i18n/format'
 import { useLanguage } from '../i18n/useLanguage'
@@ -27,7 +27,7 @@ export function RoomLayer({
     <g className="rooms">
       {rooms.map((room) => {
         const fill = (room.unitId ? colors.get(room.unitId) : undefined) ?? UNASSIGNED_FILL
-        const center = polygonCentroid(room.polygon)
+        const center = interiorPoint(room.polygon)
         return (
           <g key={room.id}>
             <polygon
