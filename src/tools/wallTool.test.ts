@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sequentialIds } from '../model/ids'
-import { makeProject } from '../model/testing'
+import { variantLayer } from '../model/layers'
+import { makeProject, PLAN_ID } from '../model/testing'
 import { createTestContext } from './testing'
 import type { Tool, ToolContext } from './types'
 import { createWallTool } from './wallTool'
@@ -114,5 +115,26 @@ describe('wall tool', () => {
       from: { x: 0, y: 0 },
       to: { x: 1000, y: 0 },
     })
+  })
+
+  it('adds walls to the plan in a plan tab and leaves the structure alone', () => {
+    const { ctx, state } = createTestContext(makeProject(), {
+      wallKind: 'partition',
+      layer: variantLayer(PLAN_ID),
+    })
+    const tool = createWallTool(sequentialIds('n'))
+    click(tool, ctx, 0, 0)
+    click(tool, ctx, 3000, 0)
+    expect(state.project.base.walls).toEqual([])
+    expect(state.project.variants[0].walls).toEqual([
+      {
+        id: 'n1',
+        a: { x: 0, y: 0 },
+        b: { x: 3000, y: 0 },
+        kind: 'partition',
+        thickness: 100,
+        height: 2600,
+      },
+    ])
   })
 })

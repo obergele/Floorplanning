@@ -29,7 +29,7 @@ export function createRectangleTool(newId: IdGen = defaultNewId): Tool {
       if (!from) return
       const to = snapFor(ctx, e.point, { altKey: e.altKey }).point
       if (pointsEqual(from, to)) return
-      ctx.apply((p) => addRectangle(p, from, to, wallSpecFor(ctx), newId))
+      ctx.apply((p) => addRectangle(p, from, to, wallSpecFor(ctx), newId, ctx.layer))
     },
 
     keyDown(e) {

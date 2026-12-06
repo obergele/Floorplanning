@@ -40,7 +40,7 @@ export function createWallTool(newId: IdGen = defaultNewId): Tool {
   }
 
   const place = (ctx: ToolContext, from: Point, target: Point) => {
-    if (!ctx.apply((p) => addWall(p, from, target, wallSpecFor(ctx), newId))) return
+    if (!ctx.apply((p) => addWall(p, from, target, wallSpecFor(ctx), newId, ctx.layer))) return
     typed = ''
     if (chainStart && pointsEqual(target, chainStart)) endChain()
     else anchor = target

@@ -1,6 +1,7 @@
 import { hitTestWall } from '../geometry/hitTest'
 import type { Point } from '../geometry/vec'
 import { newId as defaultNewId, type IdGen } from '../model/ids'
+import { resolvePlan } from '../model/layers'
 import { addOpening } from '../model/openings'
 import { alongWall } from '../model/wallMath'
 import { HIT_TOLERANCE_PX, pxToModel, type Tool, type ToolContext } from './types'
@@ -11,8 +12,10 @@ interface Target {
 }
 
 export function createOpeningTool(kind: 'door' | 'window', newId: IdGen = defaultNewId): Tool {
+  /** The wall under p among those standing in the tab; in a plan, demolished walls take no opening. */
   const locate = (ctx: ToolContext, p: Point): Target | null => {
-    const wall = hitTestWall(p, ctx.project.base.walls, pxToModel(HIT_TOLERANCE_PX, ctx.zoom))
+    const walls = resolvePlan(ctx.project, ctx.layer).walls
+    const wall = hitTestWall(p, walls, pxToModel(HIT_TOLERANCE_PX, ctx.zoom))
     return wall ? { wallId: wall.id, along: alongWall(wall, p) } : null
   }
 
@@ -23,14 +26,15 @@ export function createOpeningTool(kind: 'door' | 'window', newId: IdGen = defaul
       ctx.preview(null)
       const target = locate(ctx, e.point)
       if (!target) return
-      ctx.apply((p) => addOpening(p, target.wallId, kind, target.along, newId))
+      ctx.apply((p) => addOpening(p, target.wallId, kind, target.along, newId, ctx.layer))
     },
 
     pointerMove(e, ctx) {
       const target = locate(ctx, e.point)
       ctx.preview(
         target
-          ? (p) => addOpening(p, target.wallId, kind, target.along, () => 'preview-opening')
+          ? (p) =>
+              addOpening(p, target.wallId, kind, target.along, () => 'preview-opening', ctx.layer)
           : null,
       )
     },
