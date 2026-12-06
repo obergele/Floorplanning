@@ -13,6 +13,7 @@ export type ToolId =
   | 'demolish'
   | 'room'
   | 'apartment'
+  | 'furniture'
 
 /** Tools offered in the Structure tab, in toolbar order. */
 export const BASE_TOOLS: readonly ToolId[] = [
@@ -37,6 +38,7 @@ export const VARIANT_TOOLS: readonly ToolId[] = [
   'demolish',
   'room',
   'apartment',
+  'furniture',
 ]
 
 export function toolsForLayer(layer: LayerRef): readonly ToolId[] {

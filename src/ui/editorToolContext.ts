@@ -28,6 +28,9 @@ export function createStoreToolContext(): ToolContext {
     get activeUnitId() {
       return store().activeUnitId
     },
+    get armedFurniture() {
+      return store().armedFurniture
+    },
     apply: (op) => store().apply(op),
     preview: (op) => {
       if (!op) {
@@ -41,5 +44,6 @@ export function createStoreToolContext(): ToolContext {
     showMessage: (message) => store().showMessage(message),
     openDialog: (dialog) => store().setDialog(dialog),
     setTool: (tool) => store().setTool(tool),
+    armFurniture: (catalogId) => store().armFurniture(catalogId),
   }
 }

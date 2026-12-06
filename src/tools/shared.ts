@@ -1,6 +1,7 @@
+import { snapToWallFace, type Pose } from '../geometry/furnitureSnap'
 import { snapPoint, type SnapResult, type SnapSegment } from '../geometry/snap'
 import type { Point } from '../geometry/vec'
-import { wallPolygon } from '../geometry/wallShape'
+import { wallFaces, wallPolygon } from '../geometry/wallShape'
 import { WALL_THICKNESS } from '../model/defaults'
 import { resolvePlan } from '../model/layers'
 import type { Wall } from '../model/types'
@@ -68,4 +69,24 @@ export function wallSpecFor(ctx: ToolContext): WallSpec {
     thickness: WALL_THICKNESS[ctx.wallKind],
     height: ctx.project.defaultWallHeight,
   }
+}
+
+/**
+ * Where an item put down at `point` ends up: flush against a nearby wall face of the active tab
+ * with its back to the wall (decision 5), or, away from walls or with Alt held, at the point with
+ * `rotationDeg`.
+ */
+export function furniturePose(
+  ctx: ToolContext,
+  point: Point,
+  rotationDeg: number,
+  depth: number,
+  altKey: boolean,
+): Pose {
+  if (!altKey) {
+    const faces = wallFaces(resolvePlan(ctx.project, ctx.layer).walls)
+    const snapped = snapToWallFace(point, depth, faces, pxToModel(SNAP_TOLERANCE_PX, ctx.zoom))
+    if (snapped) return snapped
+  }
+  return { center: point, rotationDeg }
 }

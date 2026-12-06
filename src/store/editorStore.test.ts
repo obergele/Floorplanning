@@ -68,6 +68,22 @@ describe('editor store', () => {
     useEditor.getState().addImage('img1', blob)
     expect(useEditor.getState().images.img1).toBe(blob)
   })
+
+  it('arms a library item for the Furniture tool, and forgets it when another project opens', () => {
+    editor().openProject(project(), {})
+    editor().armFurniture('sofa')
+    expect(editor().armedFurniture).toBe('sofa')
+    editor().armFurniture(null)
+    expect(editor().armedFurniture).toBe(null)
+    editor().armFurniture('sofa')
+    editor().openProject(project(), {})
+    expect(editor().armedFurniture).toBe(null)
+  })
+
+  it('offers the Furniture tool in plans only', () => {
+    expect(VARIANT_TOOLS.at(-1)).toBe('furniture')
+    expect(BASE_TOOLS).not.toContain('furniture')
+  })
 })
 
 describe('tabs and the active apartment', () => {
@@ -94,6 +110,7 @@ describe('tabs and the active apartment', () => {
       'demolish',
       'room',
       'apartment',
+      'furniture',
     ])
   })
 

@@ -2,6 +2,7 @@ import type { ToolId } from '../store/types'
 import { createApartmentTool } from './apartmentTool'
 import { createCalibrateTool } from './calibrateTool'
 import { createDemolishTool } from './demolishTool'
+import { createFurnitureTool } from './furnitureTool'
 import { createOpeningTool } from './openingTool'
 import { createPanTool } from './panTool'
 import { createRectangleTool } from './rectangleTool'
@@ -35,5 +36,7 @@ export function createTool(id: ToolId): Tool {
       return createRoomTool()
     case 'apartment':
       return createApartmentTool()
+    case 'furniture':
+      return createFurnitureTool()
   }
 }

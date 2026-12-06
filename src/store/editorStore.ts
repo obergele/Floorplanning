@@ -31,6 +31,8 @@ export interface EditorState {
   layer: LayerRef
   /** The apartment the Apartment tool works on; always one of the active plan's apartments. */
   activeUnitId: string | null
+  /** The library item the Furniture tool places, by catalog id. */
+  armedFurniture: string | null
 }
 
 export interface EditorActions {
@@ -51,6 +53,7 @@ export interface EditorActions {
   setSaveStatus(status: SaveStatus): void
   setLayer(layer: LayerRef): void
   setActiveUnit(unitId: string | null): void
+  armFurniture(catalogId: string | null): void
 }
 
 export const initialEditorState: EditorState = {
@@ -66,6 +69,7 @@ export const initialEditorState: EditorState = {
   saveStatus: 'idle',
   layer: BASE_LAYER,
   activeUnitId: null,
+  armedFurniture: null,
 }
 
 function pruneSelection(selection: string[], project: Project): string[] {
@@ -158,6 +162,8 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   },
 
   setActiveUnit: (activeUnitId) => set({ activeUnitId }),
+
+  armFurniture: (armedFurniture) => set({ armedFurniture }),
 }))
 
 export const selectRenderedProject = (s: EditorState): Project | null =>

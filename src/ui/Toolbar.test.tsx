@@ -42,6 +42,7 @@ describe('Toolbar', () => {
       'Demolish',
       'Room',
       'Apartment',
+      'Furniture',
     ])
     expect(screen.getByLabelText('Wall type')).toBeInTheDocument()
   })

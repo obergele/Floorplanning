@@ -23,12 +23,15 @@ export interface ToolContext {
   readonly layer: LayerRef
   /** The apartment the Apartment tool assigns rooms to, or null. */
   readonly activeUnitId: string | null
+  /** The library item the Furniture tool places, or null. */
+  readonly armedFurniture: string | null
   apply(op: (project: Project) => ModelResult): boolean
   preview(op: ((project: Project) => ModelResult) | null): void
   setSelection(ids: string[]): void
   showMessage(message: Message): void
   openDialog(dialog: Dialog): void
   setTool(tool: ToolId): void
+  armFurniture(catalogId: string | null): void
 }
 
 export interface Tool {
