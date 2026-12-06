@@ -13,6 +13,7 @@ const storage = { repo: { list: async () => [] }, autosaver: { flush: async () =
 /** A file handle whose writes succeed until `fail` is set. */
 function handle(state: { fail: boolean }): FileHandleLike {
   return {
+    name: 'Saved plan.floorplan',
     createWritable: async () => ({
       write: async () => {
         if (state.fail) throw new DOMException('The file was moved', 'NotFoundError')
@@ -51,6 +52,49 @@ describe('TopBar', () => {
     )
     save()
     await waitFor(() => expect(picker).toHaveBeenCalledTimes(2))
+  })
+
+  it('confirms every save in a dialog, also when it writes to the same file again', async () => {
+    const picker = vi.fn<() => Promise<FileHandleLike>>().mockResolvedValue(handle({ fail: false }))
+    Object.assign(window, { showSaveFilePicker: picker })
+    render(<TopBar {...storage} />)
+    const saved = { kind: 'saved', name: 'Saved plan.floorplan', downloaded: false }
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save file' }))
+    await waitFor(() => expect(useEditor.getState().dialog).toEqual(saved))
+    act(() => useEditor.getState().setDialog(null))
+    fireEvent.click(screen.getByRole('button', { name: 'Save file' }))
+    await waitFor(() => expect(useEditor.getState().dialog).toEqual(saved))
+    expect(picker).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows no dialog when the save dialog is cancelled', async () => {
+    const picker = vi.fn(async () => {
+      throw new DOMException('Cancelled', 'AbortError')
+    })
+    Object.assign(window, { showSaveFilePicker: picker })
+    render(<TopBar {...storage} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save file' }))
+    await waitFor(() => expect(picker).toHaveBeenCalledTimes(1))
+    await act(async () => {})
+    expect(useEditor.getState().dialog).toBe(null)
+    expect(useEditor.getState().message).toBe(null)
+  })
+
+  it('says that a downloaded copy went to the downloads', async () => {
+    Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:test'), revokeObjectURL: vi.fn() })
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    render(<TopBar {...storage} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save file' }))
+    await waitFor(() =>
+      expect(useEditor.getState().dialog).toEqual({
+        kind: 'saved',
+        name: 'Test plan.floorplan',
+        downloaded: true,
+      }),
+    )
+    expect(click).toHaveBeenCalledTimes(1)
+    click.mockRestore()
   })
 })
 

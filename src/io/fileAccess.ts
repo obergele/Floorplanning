@@ -1,5 +1,13 @@
 export interface FileHandleLike {
+  /** The file's name, as the user chose it in the save dialog. */
+  readonly name: string
   createWritable(): Promise<{ write(data: Blob): Promise<void>; close(): Promise<void> }>
+}
+
+/** A finished save: the file's name, and the handle to write to next time (null after a download). */
+export interface SavedFile {
+  name: string
+  handle: FileHandleLike | null
 }
 
 interface SavePickerOptions {
@@ -33,7 +41,8 @@ async function writeTo(handle: FileHandleLike, blob: Blob): Promise<void> {
 
 /**
  * Saves with the File System Access API where available (Chrome, Edge), writing back to the same
- * file on later saves. Elsewhere it downloads a copy. Returns the handle to reuse, or null.
+ * file on later saves. Elsewhere it downloads a copy. Returns null when the user cancels the save
+ * dialog. A later save to the same file shows no dialog, so the caller confirms each save.
  *
  * `build` makes the file. It runs only after the save dialog: Chromium shows that dialog only
  * while it still counts the user's click, and building a file with a large scan takes time.
@@ -42,10 +51,10 @@ export async function saveFile(
   build: () => Promise<Blob>,
   suggestedName: string,
   handle: FileHandleLike | null,
-): Promise<FileHandleLike | null> {
+): Promise<SavedFile | null> {
   if (handle) {
     await writeTo(handle, await build())
-    return handle
+    return { name: handle.name, handle }
   }
   const picker = (window as unknown as { showSaveFilePicker?: SavePicker }).showSaveFilePicker
   if (typeof picker === 'function') {
@@ -60,8 +69,8 @@ export async function saveFile(
       throw error
     }
     await writeTo(picked, await build())
-    return picked
+    return { name: picked.name, handle: picked }
   }
   downloadBlob(await build(), suggestedName)
-  return null
+  return { name: suggestedName, handle: null }
 }

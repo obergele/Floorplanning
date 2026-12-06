@@ -50,6 +50,20 @@ describe('opening tool', () => {
     expect(state.messages).toEqual([])
   })
 
+  it('selects the new door, so the panel shows it', () => {
+    const { ctx, state, tool } = setup()
+    state.selection = ['w1']
+    tool.pointerDown(at(2000, 20), ctx)
+    expect(state.selection).toEqual(['o1'])
+  })
+
+  it('keeps the selection when no door is added', () => {
+    const { ctx, state, tool } = setup(800)
+    state.selection = ['w1']
+    tool.pointerDown(at(400, 0), ctx)
+    expect(state.selection).toEqual(['w1'])
+  })
+
   it('has a window variant', () => {
     expect(createOpeningTool('window').id).toBe('window')
     const { ctx } = setup()

@@ -36,6 +36,7 @@ test('never contacts another origin and violates no security policy', async ({ p
   const downloadPromise = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Save file' }).click()
   await downloadPromise
+  await page.getByRole('dialog', { name: 'File saved' }).getByRole('button', { name: 'OK' }).click()
 
   // Export a PDF (loads jsPDF, svg2pdf.js, and the fonts) and a PNG, both with the scan.
   for (const format of ['PDF document', 'Image (PNG)']) {

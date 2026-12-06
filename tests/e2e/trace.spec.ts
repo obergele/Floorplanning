@@ -68,6 +68,11 @@ test('trace walls over a calibrated scan, then save, reload, and reopen', async 
   expect(download.suggestedFilename()).toMatch(/^E2E[ _]plan\.floorplan$/)
   const savedFile = testInfo.outputPath('saved.floorplan')
   await download.saveAs(savedFile)
+  // A dialog confirms the save, naming the file.
+  const saved = page.getByRole('dialog', { name: 'File saved' })
+  await expect(saved).toContainText('E2E plan.floorplan')
+  await saved.getByRole('button', { name: 'OK' }).click()
+  await expect(saved).toBeHidden()
 
   // Autosave runs one second after the last change; let it finish, then reload.
   await page.waitForTimeout(1_500)

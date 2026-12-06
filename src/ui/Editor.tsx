@@ -15,6 +15,7 @@ import { NewVariantDialog } from './NewVariantDialog'
 import type { ProjectStorage } from './projectActions'
 import { PropertiesPanel } from './PropertiesPanel'
 import { SaveBanner } from './SaveBanner'
+import { SavedDialog } from './SavedDialog'
 import { Toolbar } from './Toolbar'
 import { TopBar } from './TopBar'
 import { UploadDialog } from './UploadDialog'
@@ -197,6 +198,9 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
       {dialog?.kind === 'calibrate' && <CalibrateDialog p1={dialog.p1} p2={dialog.p2} />}
       {dialog?.kind === 'newVariant' && <NewVariantDialog />}
       {dialog?.kind === 'export' && <ExportDialog />}
+      {dialog?.kind === 'saved' && (
+        <SavedDialog name={dialog.name} downloaded={dialog.downloaded} />
+      )}
     </div>
   )
 }

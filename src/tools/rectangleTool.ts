@@ -29,7 +29,14 @@ export function createRectangleTool(newId: IdGen = defaultNewId): Tool {
       if (!from) return
       const to = snapFor(ctx, e.point, { altKey: e.altKey }).point
       if (pointsEqual(from, to)) return
-      ctx.apply((p) => addRectangle(p, from, to, wallSpecFor(ctx), newId, ctx.layer))
+      // The four new walls are selected, so the panel shows their properties. Hidden walls are
+      // never selected.
+      const ids = [newId(), newId(), newId(), newId()]
+      const added = ctx.apply((p) => {
+        let next = 0
+        return addRectangle(p, from, to, wallSpecFor(ctx), () => ids[next++], ctx.layer)
+      })
+      if (added && ctx.wallsVisible) ctx.setSelection(ids)
     },
 
     keyDown(e) {

@@ -26,7 +26,11 @@ export function createOpeningTool(kind: 'door' | 'window', newId: IdGen = defaul
       ctx.preview(null)
       const target = locate(ctx, e.point)
       if (!target) return
-      ctx.apply((p) => addOpening(p, target.wallId, kind, target.along, newId, ctx.layer))
+      // The new opening is selected, so the panel shows its properties.
+      const id = newId()
+      if (ctx.apply((p) => addOpening(p, target.wallId, kind, target.along, () => id, ctx.layer))) {
+        ctx.setSelection([id])
+      }
     },
 
     pointerMove(e, ctx) {

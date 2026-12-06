@@ -44,6 +44,12 @@ export const fi: Messages = {
     failed: 'Työtäsi ei tallenneta tähän selaimeen.',
     download: 'Tallenna projektitiedosto',
   },
+  savedFile: {
+    title: 'Tiedosto tallennettu',
+    toFile: 'Projekti tallennettiin tiedostoon {{name}}.',
+    downloaded: 'Projekti tallennettiin latauksiin nimellä {{name}}.',
+    ok: 'OK',
+  },
   tools: {
     label: 'Työkalut',
     select: 'Valitse',
