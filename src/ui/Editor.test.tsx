@@ -322,6 +322,15 @@ describe('Editor comparing plans', () => {
     expect(screen.getAllByTestId('plan-canvas')).toHaveLength(1)
   })
 
+  it('ends with Esc while a plan picker has focus, but not in a text field', () => {
+    render(<Editor {...storage} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    fireEvent.keyDown(screen.getByLabelText('Project name'), { key: 'Escape' })
+    expect(useEditor.getState().compare).not.toBe(null)
+    fireEvent.keyDown(screen.getByLabelText('Right plan'), { key: 'Escape' })
+    expect(useEditor.getState().compare).toBe(null)
+  })
+
   it('draws each plan in its own column with its own legend', () => {
     act(() => {
       useEditor.getState().update((p) =>

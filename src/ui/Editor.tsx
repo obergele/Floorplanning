@@ -88,7 +88,14 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const editor = useEditor.getState()
-      if (isTypingTarget(e.target) || editor.dialog) return
+      if (editor.dialog) return
+      // A plan picker keeps focus after a choice, so Esc must still end the comparison from it.
+      const inSelect = e.target instanceof HTMLSelectElement
+      if (editor.compare && e.key === 'Escape' && inSelect) {
+        editor.setCompare(null)
+        return
+      }
+      if (isTypingTarget(e.target)) return
       const mod = e.ctrlKey || e.metaKey
       const key = e.key.toLowerCase()
       if (mod && key === 'z') {
