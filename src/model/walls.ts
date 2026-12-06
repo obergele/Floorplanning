@@ -9,7 +9,9 @@ import {
 } from './layers'
 import { clampOpeningOffsets } from './openings'
 import { fail, isPositiveInt, ok, type ModelResult } from './result'
-import type { Mm, Opening, Project, Room, Unit, Wall, WallKind } from './types'
+import { withoutUnit } from './rooms'
+import type { Mm, Opening, Project, Wall, WallKind } from './types'
+import { withoutEntrance } from './units'
 
 export interface WallSpec {
   kind: WallKind
@@ -108,10 +110,6 @@ export function moveWallEndpoint(
   if (walls.some((w) => pointsEqual(w.a, w.b))) return fail('zeroLengthWall')
   return ok(clampOpeningOffsets(withLayerWalls(project, layer, walls)))
 }
-
-const withoutEntrance = (unit: Unit): Unit => ({ id: unit.id, name: unit.name, color: unit.color })
-
-const withoutUnit = (room: Room): Room => ({ id: room.id, name: room.name, polygon: room.polygon })
 
 /**
  * Deletes walls, openings, rooms, apartments, and furniture by id. Openings on deleted walls go

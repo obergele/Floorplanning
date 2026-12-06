@@ -121,7 +121,7 @@ export function isDemolished(project: Project, variantId: string, elementId: str
 }
 
 /** 0 → A, 25 → Z, 26 → AA, 27 → AB … */
-function letters(index: number): string {
+export function letters(index: number): string {
   let n = index
   let text = ''
   do {
