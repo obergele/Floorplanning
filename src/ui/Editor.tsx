@@ -92,6 +92,10 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
         rerender()
         return
       }
+      if (key === 'h' && !e.altKey) {
+        editor.setTool('pan')
+        return
+      }
       if (e.key === 'Escape') editor.setSelection([])
     }
     window.addEventListener('keydown', onKeyDown)
@@ -119,6 +123,7 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
             viewport={viewport}
             selection={selection}
             overlay={tool.overlay(ctx)}
+            handTool={toolId === 'pan'}
             onViewportChange={(v) => useEditor.getState().setViewport(v)}
             onPointerDown={forward((p) => tool.pointerDown(p, ctx))}
             onPointerMove={forward((p) => tool.pointerMove(p, ctx))}

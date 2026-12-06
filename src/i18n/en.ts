@@ -38,6 +38,7 @@ export const en = {
   tools: {
     label: 'Tools',
     select: 'Select',
+    pan: 'Move view',
     wall: 'Wall',
     rectangle: 'Rectangle',
     door: 'Door',
@@ -69,6 +70,7 @@ export const en = {
   hints: {
     select:
       'Click to select. Shift+click adds to the selection. Drag across empty space to select an area.',
+    pan: 'Drag to move the view. In any tool you can also hold Space and drag, or drag with the middle mouse button.',
     dragEndpoint: 'Drag the end point. Hold Alt to turn off snapping.',
     wallStart: 'Click to start a wall. Hold Alt to turn off snapping.',
     wallNext:

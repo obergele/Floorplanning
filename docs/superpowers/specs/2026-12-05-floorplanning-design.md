@@ -355,6 +355,7 @@ The bottom bar always describes what the active tool expects next, for example
 | Delete, Backspace | Delete selection |
 | Esc | Cancel the current action, or end a wall chain |
 | R | Rotate the selected furniture by 90° |
+| H | Hand tool: a left-drag moves the view |
 | Space + drag, middle-drag | Pan |
 | Wheel | Zoom around the cursor |
 

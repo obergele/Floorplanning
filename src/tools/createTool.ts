@@ -3,6 +3,7 @@ import { createApartmentTool } from './apartmentTool'
 import { createCalibrateTool } from './calibrateTool'
 import { createDemolishTool } from './demolishTool'
 import { createOpeningTool } from './openingTool'
+import { createPanTool } from './panTool'
 import { createRectangleTool } from './rectangleTool'
 import { createRoomTool } from './roomTool'
 import { createSelectTool } from './selectTool'
@@ -14,6 +15,8 @@ export function createTool(id: ToolId): Tool {
   switch (id) {
     case 'select':
       return createSelectTool()
+    case 'pan':
+      return createPanTool()
     case 'wall':
       return createWallTool()
     case 'rectangle':

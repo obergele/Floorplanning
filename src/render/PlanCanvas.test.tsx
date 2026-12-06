@@ -92,6 +92,76 @@ describe('PlanCanvas', () => {
     expect(onViewportChange).toHaveBeenLastCalledWith({ zoom: 0.1, panX: 80, panY: 10 })
   })
 
+  it('pans with a left-drag while the Hand tool is active, without involving the tool', () => {
+    const onViewportChange = vi.fn()
+    const onPointerDown = vi.fn()
+    const onPointerMove = vi.fn()
+    const onPointerUp = vi.fn()
+    renderCanvas({ handTool: true, onViewportChange, onPointerDown, onPointerMove, onPointerUp })
+    const svg = screen.getByTestId('plan-canvas')
+    fireEvent.pointerDown(svg, { clientX: 100, clientY: 100, button: 0 })
+    fireEvent.pointerMove(svg, { clientX: 130, clientY: 90 })
+    fireEvent.pointerUp(svg, { clientX: 130, clientY: 90, button: 0 })
+    expect(onViewportChange).toHaveBeenLastCalledWith({ zoom: 0.1, panX: 80, panY: 10 })
+    expect(onPointerDown).not.toHaveBeenCalled()
+    expect(onPointerMove).not.toHaveBeenCalled()
+    expect(onPointerUp).not.toHaveBeenCalled()
+  })
+
+  it('shows a grab cursor with the Hand tool, and a grabbing one while dragging', () => {
+    renderCanvas({ handTool: true })
+    const svg = screen.getByTestId('plan-canvas')
+    expect(svg).toHaveClass('plan-canvas--grab')
+    fireEvent.pointerDown(svg, { clientX: 100, clientY: 100, button: 0 })
+    expect(svg).toHaveClass('plan-canvas--grabbing')
+    expect(svg).not.toHaveClass('plan-canvas--grab')
+    fireEvent.pointerUp(svg, { clientX: 100, clientY: 100, button: 0 })
+    expect(svg).toHaveClass('plan-canvas--grab')
+    expect(svg).not.toHaveClass('plan-canvas--grabbing')
+  })
+
+  it('pans with Space and a left-drag in any tool, with a grab cursor while Space is held', () => {
+    const onViewportChange = vi.fn()
+    const onPointerDown = vi.fn()
+    renderCanvas({ onViewportChange, onPointerDown })
+    const svg = screen.getByTestId('plan-canvas')
+    expect(svg).not.toHaveClass('plan-canvas--grab')
+    fireEvent.keyDown(window, { key: ' ', code: 'Space' })
+    expect(svg).toHaveClass('plan-canvas--grab')
+    fireEvent.pointerDown(svg, { clientX: 100, clientY: 100, button: 0 })
+    expect(svg).toHaveClass('plan-canvas--grabbing')
+    fireEvent.pointerMove(svg, { clientX: 130, clientY: 90 })
+    expect(onViewportChange).toHaveBeenLastCalledWith({ zoom: 0.1, panX: 80, panY: 10 })
+    fireEvent.pointerUp(svg, { clientX: 130, clientY: 90, button: 0 })
+    expect(svg).toHaveClass('plan-canvas--grab')
+    fireEvent.keyUp(window, { key: ' ', code: 'Space' })
+    expect(svg).not.toHaveClass('plan-canvas--grab')
+    expect(onPointerDown).not.toHaveBeenCalled()
+  })
+
+  it('shows a grabbing cursor while dragging with the middle button', () => {
+    renderCanvas()
+    const svg = screen.getByTestId('plan-canvas')
+    fireEvent.pointerDown(svg, { clientX: 100, clientY: 100, button: 1 })
+    expect(svg).toHaveClass('plan-canvas--grabbing')
+    fireEvent.pointerUp(svg, { clientX: 100, clientY: 100, button: 1 })
+    expect(svg).not.toHaveClass('plan-canvas--grabbing')
+    expect(svg).not.toHaveClass('plan-canvas--grab')
+  })
+
+  it('ignores Space typed into a text field, and forgets it when the window loses focus', () => {
+    renderCanvas()
+    const svg = screen.getByTestId('plan-canvas')
+    const input = document.body.appendChild(document.createElement('input'))
+    fireEvent.keyDown(input, { key: ' ', code: 'Space' })
+    expect(svg).not.toHaveClass('plan-canvas--grab')
+    input.remove()
+    fireEvent.keyDown(window, { key: ' ', code: 'Space' })
+    expect(svg).toHaveClass('plan-canvas--grab')
+    fireEvent.blur(window)
+    expect(svg).not.toHaveClass('plan-canvas--grab')
+  })
+
   it('draws overlay shapes with length labels', () => {
     renderCanvas({
       overlay: [

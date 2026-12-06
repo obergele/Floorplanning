@@ -17,6 +17,7 @@ describe('Toolbar', () => {
     render(<Toolbar />)
     expect(buttonNames()).toEqual([
       'Select',
+      'Move view',
       'Wall',
       'Rectangle',
       'Door',
@@ -33,6 +34,7 @@ describe('Toolbar', () => {
     render(<Toolbar />)
     expect(buttonNames()).toEqual([
       'Select',
+      'Move view',
       'Wall',
       'Rectangle',
       'Door',

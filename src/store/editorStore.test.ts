@@ -76,6 +76,7 @@ describe('tabs and the active apartment', () => {
     expect(toolsForLayer(planLayer)).toBe(VARIANT_TOOLS)
     expect(BASE_TOOLS).toEqual([
       'select',
+      'pan',
       'wall',
       'rectangle',
       'door',
@@ -85,6 +86,7 @@ describe('tabs and the active apartment', () => {
     ])
     expect(VARIANT_TOOLS).toEqual([
       'select',
+      'pan',
       'wall',
       'rectangle',
       'door',
@@ -115,6 +117,15 @@ describe('tabs and the active apartment', () => {
     expect(editor().tool).toBe('wall')
     expect(editor().selection).toEqual([])
     expect(editor().preview).toBe(null)
+  })
+
+  it('keeps the Hand tool in every tab', () => {
+    editor().openProject(project(), {})
+    editor().setTool('pan')
+    editor().setLayer(planLayer)
+    expect(editor().tool).toBe('pan')
+    editor().setLayer(BASE_LAYER)
+    expect(editor().tool).toBe('pan')
   })
 
   it('falls back to the Select tool when the new tab does not offer the current one', () => {

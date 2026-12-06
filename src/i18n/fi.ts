@@ -41,6 +41,7 @@ export const fi: Messages = {
   tools: {
     label: 'Työkalut',
     select: 'Valitse',
+    pan: 'Siirrä näkymää',
     wall: 'Seinä',
     rectangle: 'Suorakulmio',
     door: 'Ovi',
@@ -72,6 +73,7 @@ export const fi: Messages = {
   hints: {
     select:
       'Valitse napsauttamalla. Vaihto+napsautus lisää valintaan. Vedä tyhjän kohdan yli valitaksesi alueen.',
+    pan: 'Siirrä näkymää vetämällä. Missä tahansa työkalussa voit myös vetää välilyönti pohjassa tai hiiren keskipainikkeella.',
     dragEndpoint: 'Vedä päätepistettä. Pidä Alt pohjassa ohittaaksesi kohdistuksen.',
     wallStart: 'Aloita seinä napsauttamalla. Pidä Alt pohjassa ohittaaksesi kohdistuksen.',
     wallNext:

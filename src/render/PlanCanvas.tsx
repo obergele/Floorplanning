@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { findVariant, resolvePlan, type LayerRef } from '../model/layers'
 import type { Point, Project, Unit } from '../model/types'
@@ -29,6 +29,8 @@ export interface PlanCanvasProps {
   viewport: Viewport
   selection: readonly string[]
   overlay: readonly OverlayShape[]
+  /** The Hand tool is active: a left-drag moves the view instead of reaching the tool. */
+  handTool?: boolean
   onViewportChange(viewport: Viewport): void
   onPointerDown(pointer: CanvasPointer): void
   onPointerMove(pointer: CanvasPointer): void
@@ -57,7 +59,9 @@ export function PlanCanvas(props: PlanCanvasProps) {
   const { t } = useTranslation()
   const svgRef = useRef<SVGSVGElement>(null)
   const panDrag = useRef<PanDrag | null>(null)
-  const spaceHeld = useRef(false)
+  // State rather than refs, because both change the cursor.
+  const [spaceHeld, setSpaceHeld] = useState(false)
+  const [panning, setPanning] = useState(false)
   const latest = useRef(props)
 
   useEffect(() => {
@@ -84,18 +88,22 @@ export function PlanCanvas(props: PlanCanvasProps) {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.code === 'Space' && !isTypingTarget(e.target)) {
-        spaceHeld.current = true
+        setSpaceHeld(true)
         e.preventDefault()
       }
     }
     const up = (e: KeyboardEvent) => {
-      if (e.code === 'Space') spaceHeld.current = false
+      if (e.code === 'Space') setSpaceHeld(false)
     }
+    // A key released while another window has the focus never reports its keyup.
+    const release = () => setSpaceHeld(false)
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
+    window.addEventListener('blur', release)
     return () => {
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', release)
     }
   }, [])
 
@@ -108,6 +116,9 @@ export function PlanCanvas(props: PlanCanvasProps) {
     observer.observe(svg)
     return () => observer.disconnect()
   }, [])
+
+  /** With the Hand tool or with Space held, a left-drag moves the view. */
+  const leftDragPans = spaceHeld || props.handTool === true
 
   const toPointer = (e: ReactPointerEvent<SVGSVGElement>): CanvasPointer => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -124,9 +135,10 @@ export function PlanCanvas(props: PlanCanvasProps) {
     } catch {
       // NotFoundError when the pointer is no longer active. Capture is only a convenience.
     }
-    if (e.button === 1 || (e.button === 0 && spaceHeld.current)) {
+    if (e.button === 1 || (e.button === 0 && leftDragPans)) {
       e.preventDefault()
       panDrag.current = { startX: e.clientX, startY: e.clientY, viewport: props.viewport }
+      setPanning(true)
       return
     }
     if (e.button === 0) props.onPointerDown(toPointer(e))
@@ -148,12 +160,14 @@ export function PlanCanvas(props: PlanCanvasProps) {
   const handlePointerUp = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (panDrag.current) {
       panDrag.current = null
+      setPanning(false)
       return
     }
     if (e.button === 0) props.onPointerUp(toPointer(e))
   }
 
   const { zoom, panX, panY } = props.viewport
+  const cursor = panning ? ' plan-canvas--grabbing' : leftDragPans ? ' plan-canvas--grab' : ''
   const selected = new Set(props.selection)
   const plan = resolvePlan(props.project, props.layer)
   const variant =
@@ -161,7 +175,7 @@ export function PlanCanvas(props: PlanCanvasProps) {
   return (
     <svg
       ref={svgRef}
-      className="plan-canvas"
+      className={`plan-canvas${cursor}`}
       data-testid="plan-canvas"
       role="img"
       aria-label={t('canvas.label')}

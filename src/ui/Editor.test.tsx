@@ -59,6 +59,32 @@ describe('Editor', () => {
     expect(walls()).toEqual([])
   })
 
+  it('selects the Hand tool with H, but not while typing in a field', () => {
+    render(<Editor {...storage} />)
+    fireEvent.keyDown(screen.getByLabelText('Project name'), { key: 'h' })
+    expect(useEditor.getState().tool).toBe('select')
+    fireEvent.keyDown(window, { key: 'h' })
+    expect(useEditor.getState().tool).toBe('pan')
+    expect(screen.getByRole('button', { name: 'Move view' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Drag to move the view. In any tool you can also hold Space and drag, or drag with the middle mouse button.',
+    )
+  })
+
+  it('moves the view with the Hand tool and draws nothing', () => {
+    render(<Editor {...storage} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Move view' }))
+    pointer('pointerDown', 100, 100)
+    pointer('pointerMove', 130, 90)
+    pointer('pointerUp', 130, 90)
+    expect(useEditor.getState().viewport).toEqual({ zoom: 1, panX: 30, panY: -10 })
+    expect(useEditor.getState().history?.past).toEqual([])
+    expect(walls()).toEqual([])
+  })
+
   it('fits the view to a newly opened project, also when neither has a scan', () => {
     const size = { width: 800, height: 600 }
     // jsdom has no layout; report a fixed canvas size so the editor can fit the view.

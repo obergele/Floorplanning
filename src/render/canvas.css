@@ -7,6 +7,14 @@
   user-select: none;
   cursor: crosshair;
 }
+/* A left-drag moves the view: the Hand tool is active or Space is held. */
+.plan-canvas--grab {
+  cursor: grab;
+}
+/* The view is being moved, by any of the three ways. */
+.plan-canvas--grabbing {
+  cursor: grabbing;
+}
 
 .plan-canvas * {
   vector-effect: non-scaling-stroke;

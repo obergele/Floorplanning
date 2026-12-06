@@ -3,6 +3,7 @@ import type { Point } from '../model/types'
 
 export type ToolId =
   | 'select'
+  | 'pan'
   | 'wall'
   | 'rectangle'
   | 'door'
@@ -16,6 +17,7 @@ export type ToolId =
 /** Tools offered in the Structure tab, in toolbar order. */
 export const BASE_TOOLS: readonly ToolId[] = [
   'select',
+  'pan',
   'wall',
   'rectangle',
   'door',
@@ -27,6 +29,7 @@ export const BASE_TOOLS: readonly ToolId[] = [
 /** Tools offered in a plan tab, in toolbar order. */
 export const VARIANT_TOOLS: readonly ToolId[] = [
   'select',
+  'pan',
   'wall',
   'rectangle',
   'door',
