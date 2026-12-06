@@ -88,6 +88,14 @@ describe('formatting', () => {
     expect(formatArea(0, 'en')).toBe('0.0 m²')
   })
 
+  it('formats areas the same on every call, also after switching language', () => {
+    const first = formatArea(84_500_000, 'en')
+    expect(formatArea(84_500_000, 'en')).toBe(first)
+    expect(formatArea(84_500_000, 'fi')).toBe('84,5 m²')
+    expect(formatArea(84_500_000, 'en')).toBe('84.5 m²')
+    expect(formatArea(84_500_000, 'fi')).toBe('84,5 m²')
+  })
+
   it('rounds areas to one decimal and groups thousands', () => {
     expect(formatArea(12_345_678, 'en')).toBe('12.3 m²')
     expect(formatArea(12_960_000, 'en')).toBe('13.0 m²')
