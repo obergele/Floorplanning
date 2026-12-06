@@ -1,7 +1,7 @@
 import { sequentialIds } from './ids'
 import { createProject } from './project'
 import type { ModelResult } from './result'
-import type { Opening, Project, Room, Variant, Wall } from './types'
+import type { FurnitureItem, Opening, Project, Room, Variant, Wall } from './types'
 
 export const TEST_NOW = '2026-01-01T00:00:00.000Z'
 
@@ -46,6 +46,23 @@ export function makeRoom(
   overrides: Partial<Room> = {},
 ): Room {
   return { id, name: 'Room', polygon: corners.map(([x, y]) => ({ x, y })), ...overrides }
+}
+
+/** A single bed (900 × 2000 mm) centred at `center`, unturned. */
+export function makeFurniture(
+  id: string,
+  center: [number, number],
+  overrides: Partial<FurnitureItem> = {},
+): FurnitureItem {
+  return {
+    id,
+    catalogId: 'singleBed',
+    position: { x: center[0], y: center[1] },
+    rotationDeg: 0,
+    width: 900,
+    depth: 2000,
+    ...overrides,
+  }
 }
 
 export function makeProject(content: { walls?: Wall[]; openings?: Opening[] } = {}): Project {

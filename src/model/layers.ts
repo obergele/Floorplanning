@@ -1,4 +1,4 @@
-import type { Opening, Project, Room, Structure, Unit, Variant, Wall } from './types'
+import type { FurnitureItem, Opening, Project, Room, Structure, Unit, Variant, Wall } from './types'
 
 /** Which part of the project an edit targets: the base (Structure tab) or one plan. */
 export type LayerRef = { kind: 'base' } | { kind: 'variant'; variantId: string }
@@ -64,6 +64,8 @@ export interface ResolvedPlan {
   rooms: Room[]
   /** Empty for the base layer. */
   units: Unit[]
+  /** Empty for the base layer. */
+  furniture: FurnitureItem[]
 }
 
 const idsOf = (items: readonly { id: string }[]): Set<string> => new Set(items.map((i) => i.id))
@@ -82,6 +84,7 @@ export function resolvePlan(project: Project, layer: LayerRef): ResolvedPlan {
       ownOpeningIds: idsOf(base.openings),
       rooms: [],
       units: [],
+      furniture: [],
     }
   }
 
@@ -116,6 +119,7 @@ export function resolvePlan(project: Project, layer: LayerRef): ResolvedPlan {
     ownOpeningIds: idsOf(ownOpenings),
     rooms: variant?.rooms ?? [],
     units: variant?.units ?? [],
+    furniture: variant?.furniture ?? [],
   }
 }
 
