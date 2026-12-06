@@ -47,6 +47,8 @@ export interface EditorState {
   selection: string[]
   viewport: Viewport
   wallKind: WallKind
+  /** Whether the canvas draws walls; off lets the scan show through (a view setting, not saved). */
+  wallsVisible: boolean
   message: Message | null
   dialog: Dialog | null
   saveStatus: SaveStatus
@@ -73,6 +75,7 @@ export interface EditorActions {
   setSelection(ids: string[]): void
   setViewport(viewport: Viewport): void
   setWallKind(kind: WallKind): void
+  setWallsVisible(visible: boolean): void
   showMessage(message: Message | null): void
   setDialog(dialog: Dialog | null): void
   setSaveStatus(status: SaveStatus): void
@@ -90,6 +93,7 @@ export const initialEditorState: EditorState = {
   selection: [],
   viewport: { zoom: 0.05, panX: 0, panY: 0 },
   wallKind: 'exterior',
+  wallsVisible: true,
   message: null,
   dialog: null,
   saveStatus: 'idle',
@@ -179,6 +183,7 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   setSelection: (selection) => set({ selection }),
   setViewport: (viewport) => set({ viewport }),
   setWallKind: (wallKind) => set({ wallKind }),
+  setWallsVisible: (wallsVisible) => set({ wallsVisible }),
   showMessage: (message) => set({ message }),
   setDialog: (dialog) => set({ dialog }),
   setSaveStatus: (saveStatus) => set({ saveStatus }),

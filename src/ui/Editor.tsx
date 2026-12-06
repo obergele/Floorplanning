@@ -34,6 +34,7 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
   const comparing = useEditor((s) => s.compare !== null)
   const viewport = useEditor((s) => s.viewport)
   const selection = useEditor((s) => s.selection)
+  const wallsVisible = useEditor((s) => s.wallsVisible)
   const dialog = useEditor((s) => s.dialog)
   const image = useEditor((s) => {
     const imageId = s.history?.present.backdrop?.imageId
@@ -162,6 +163,7 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
             <Toolbar />
             <div className="canvas-area">
               <PlanCanvas
+                wallsVisible={wallsVisible}
                 project={project}
                 layer={layer}
                 imageUrl={imageUrl}

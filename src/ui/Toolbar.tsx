@@ -7,6 +7,7 @@ export function Toolbar() {
   const { t } = useTranslation()
   const active = useEditor((s) => s.tool)
   const wallKind = useEditor((s) => s.wallKind)
+  const wallsVisible = useEditor((s) => s.wallsVisible)
   const layer = useEditor((s) => s.layer)
   return (
     <aside className="toolbar" aria-label={t('tools.label')}>
@@ -35,6 +36,14 @@ export function Toolbar() {
             </option>
           ))}
         </select>
+      </label>
+      <label className="field--inline">
+        <input
+          type="checkbox"
+          checked={wallsVisible}
+          onChange={(e) => useEditor.getState().setWallsVisible(e.target.checked)}
+        />
+        {t('tools.showWalls')}
       </label>
       {layer.kind === 'base' && (
         <button

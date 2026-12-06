@@ -232,4 +232,14 @@ describe('comparing plans', () => {
     editor().setLayer(planLayer)
     expect(editor().compare).toBe(null)
   })
+
+  it('hides and shows the walls, and shows them again when another project opens', () => {
+    editor().openProject(project(), {})
+    expect(editor().wallsVisible).toBe(true)
+    editor().setWallsVisible(false)
+    expect(editor().wallsVisible).toBe(false)
+    expect(editor().history?.past).toEqual([])
+    editor().openProject(project(), {})
+    expect(editor().wallsVisible).toBe(true)
+  })
 })

@@ -397,3 +397,20 @@ it('shows the export dialog from the Export button', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Export' }))
   expect(screen.getByRole('dialog', { name: 'Export plan' })).toBeInTheDocument()
 })
+
+it('hides the walls, and still places a door on a hidden wall', () => {
+  act(() =>
+    useEditor.getState().update((p) => ({
+      ...p,
+      base: { ...p.base, walls: [makeWall('w1', [0, 100], [4000, 100])] },
+    })),
+  )
+  render(<Editor {...storage} />)
+  expect(screen.getAllByTestId('wall')).toHaveLength(1)
+  fireEvent.click(screen.getByLabelText('Show walls'))
+  expect(screen.queryAllByTestId('wall')).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: 'Door' }))
+  clickCanvas(2000, 100)
+  expect(useEditor.getState().history?.present.base.openings).toHaveLength(1)
+  expect(screen.getAllByTestId('opening')).toHaveLength(1)
+})

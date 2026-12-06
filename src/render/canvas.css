@@ -184,3 +184,8 @@
   stroke: #2563eb;
   stroke-width: 1.5px;
 }
+
+/* With the walls hidden, an opening's gap is left unfilled so the scan's own marks show. */
+.openings--walls-hidden .opening-gap {
+  fill: none;
+}

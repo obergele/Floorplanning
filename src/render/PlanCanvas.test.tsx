@@ -423,4 +423,22 @@ describe('PlanCanvas drop target', () => {
       true,
     )
   })
+
+  it('can leave the walls out, keeping the openings with see-through gaps', () => {
+    const { container } = renderCanvas({
+      layer: planLayer,
+      wallsVisible: false,
+      project: withPlan(project, { demolishedBaseWallIds: ['w2'] }),
+    })
+    expect(screen.queryAllByTestId('wall')).toHaveLength(0)
+    expect(screen.queryAllByTestId('demolished-wall')).toHaveLength(0)
+    expect(screen.getAllByTestId('opening')).toHaveLength(1)
+    expect(container.querySelector('.openings')).toHaveClass('openings--walls-hidden')
+  })
+
+  it('draws the walls when nothing says otherwise', () => {
+    const { container } = renderCanvas()
+    expect(screen.getAllByTestId('wall')).toHaveLength(2)
+    expect(container.querySelector('.openings')).not.toHaveClass('openings--walls-hidden')
+  })
 })

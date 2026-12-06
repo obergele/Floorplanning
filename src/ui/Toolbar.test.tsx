@@ -55,4 +55,15 @@ describe('Toolbar', () => {
     expect(screen.getByRole('button', { name: 'Room' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'false')
   })
+
+  it('turns the walls off and on with "Show walls", in every tab', () => {
+    render(<Toolbar />)
+    const toggle = screen.getByLabelText('Show walls')
+    expect(toggle).toBeChecked()
+    fireEvent.click(toggle)
+    expect(useEditor.getState().wallsVisible).toBe(false)
+    expect(toggle).not.toBeChecked()
+    fireEvent.click(toggle)
+    expect(useEditor.getState().wallsVisible).toBe(true)
+  })
 })

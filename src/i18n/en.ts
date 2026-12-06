@@ -53,6 +53,7 @@ export const en = {
     straighten: 'Straighten scan',
     upload: 'Upload scan',
     wallKind: 'Wall type',
+    showWalls: 'Show walls',
     demolish: 'Demolish',
     room: 'Room',
     apartment: 'Apartment',

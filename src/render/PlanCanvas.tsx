@@ -39,6 +39,8 @@ export interface PlanCanvasProps {
   overlay: readonly OverlayShape[]
   /** The Hand tool is active: a left-drag moves the view instead of reaching the tool. */
   handTool?: boolean
+  /** False leaves the walls out so the scan shows through. Omitted: walls are drawn. */
+  wallsVisible?: boolean
   onViewportChange(viewport: Viewport): void
   onPointerDown(pointer: CanvasPointer): void
   onPointerMove(pointer: CanvasPointer): void
@@ -215,6 +217,7 @@ export function PlanCanvas(props: PlanCanvasProps) {
   const plan = resolvePlan(props.project, props.layer)
   const variant =
     props.layer.kind === 'variant' ? findVariant(props.project, props.layer.variantId) : undefined
+  const wallsVisible = props.wallsVisible !== false
   return (
     <svg
       ref={svgRef}
@@ -235,18 +238,21 @@ export function PlanCanvas(props: PlanCanvasProps) {
         <BackdropLayer backdrop={props.project.backdrop} imageUrl={props.imageUrl} />
         <RoomLayer rooms={plan.rooms} units={plan.units} selected={selected} />
         <FurnitureLayer items={plan.furniture} selection={props.selection} />
-        <WallLayer
-          walls={plan.walls}
-          demolished={plan.demolishedWalls}
-          newIds={variant ? plan.ownWallIds : NO_IDS}
-          selected={selected}
-        />
+        {wallsVisible && (
+          <WallLayer
+            walls={plan.walls}
+            demolished={plan.demolishedWalls}
+            newIds={variant ? plan.ownWallIds : NO_IDS}
+            selected={selected}
+          />
+        )}
         <OpeningLayer
           walls={[...plan.walls, ...plan.demolishedWalls]}
           openings={plan.openings}
           demolished={plan.demolishedOpenings}
           selected={selected}
           entrances={entranceColors(plan.units)}
+          wallsHidden={!wallsVisible}
         />
         <RoomLabelLayer rooms={plan.rooms} zoom={zoom} />
         <UnitLabelLayer variant={variant} zoom={zoom} />
