@@ -37,6 +37,18 @@ test('never contacts another origin and violates no security policy', async ({ p
   await page.getByRole('button', { name: 'Save file' }).click()
   await downloadPromise
 
+  // Export a PDF (loads jsPDF, svg2pdf.js, and the fonts) and a PNG, both with the scan.
+  for (const format of ['PDF document', 'Image (PNG)']) {
+    await page.getByRole('button', { name: 'Export' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Export plan' })
+    await dialog.getByLabel(format).check()
+    await dialog.getByLabel('Include the scan').check()
+    const exported = page.waitForEvent('download')
+    await dialog.getByRole('button', { name: 'Download' }).click()
+    await exported
+    await expect(dialog).toBeHidden()
+  }
+
   const violations = await page.evaluate(
     () => (window as unknown as { __cspViolations: string[] }).__cspViolations,
   )
