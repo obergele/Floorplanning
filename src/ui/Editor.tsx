@@ -7,6 +7,7 @@ import { createTool } from '../tools/createTool'
 import { CalibrateDialog } from './CalibrateDialog'
 import { createStoreToolContext } from './editorToolContext'
 import { HintBar } from './HintBar'
+import { NewVariantDialog } from './NewVariantDialog'
 import type { ProjectStorage } from './projectActions'
 import { PropertiesPanel } from './PropertiesPanel'
 import { SaveBanner } from './SaveBanner'
@@ -22,6 +23,7 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
   )
   const project = useEditor(selectRenderedProject)
   const toolId = useEditor((s) => s.tool)
+  const layer = useEditor((s) => s.layer)
   const viewport = useEditor((s) => s.viewport)
   const selection = useEditor((s) => s.selection)
   const dialog = useEditor((s) => s.dialog)
@@ -35,13 +37,23 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
     return b ? `${b.imageId}:${b.mmPerPx}:${b.rotationDeg}` : 'none'
   })
   const imageUrl = useObjectUrl(image)
-
-  const ctx = useMemo(() => createStoreToolContext(), [])
-  const tool = useMemo(() => createTool(toolId), [toolId])
-  useEffect(() => () => tool.cancel(ctx), [tool, ctx])
+  const layerKey = layer.kind === 'base' ? 'base' : `variant:${layer.variantId}`
 
   // Tool state lives outside React; re-render after every tool event to refresh overlay and hint.
   const [, rerender] = useReducer((n: number) => n + 1, 0)
+  const ctx = useMemo(() => createStoreToolContext(), [])
+  const tool = useMemo(() => createTool(toolId), [toolId])
+  // Cancel a half-finished action when the tool changes, and when another tab opens, so that,
+  // for example, a wall chain started in one tab never continues in another. The tab has already
+  // been drawn with the old overlay and hint by then, so draw it again.
+  useEffect(
+    () => () => {
+      tool.cancel(ctx)
+      rerender()
+    },
+    [tool, ctx, layerKey],
+  )
+
   const [size, setSize] = useState<Size>({ width: 0, height: 0 })
   const sizeRef = useRef(size)
   useEffect(() => {
@@ -87,6 +99,10 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
         rerender()
         return
       }
+      if (key === 'h' && !e.altKey) {
+        editor.setTool('pan')
+        return
+      }
       if (e.key === 'Escape') editor.setSelection([])
     }
     window.addEventListener('keydown', onKeyDown)
@@ -102,17 +118,26 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
 
   return (
     <div className="editor">
-      <TopBar repo={repo} autosaver={autosaver} />
+      <TopBar
+        repo={repo}
+        autosaver={autosaver}
+        onRotated={(rotated) => {
+          // A wide drawing turned tall would otherwise run off the screen.
+          if (hasSize) useEditor.getState().setViewport(fitBounds(projectBounds(rotated), size))
+        }}
+      />
       <SaveBanner />
       <div className="editor-body">
         <Toolbar />
         <div className="canvas-area">
           <PlanCanvas
             project={project}
+            layer={layer}
             imageUrl={imageUrl}
             viewport={viewport}
             selection={selection}
             overlay={tool.overlay(ctx)}
+            handTool={toolId === 'pan'}
             onViewportChange={(v) => useEditor.getState().setViewport(v)}
             onPointerDown={forward((p) => tool.pointerDown(p, ctx))}
             onPointerMove={forward((p) => tool.pointerMove(p, ctx))}
@@ -125,6 +150,7 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
       <HintBar hint={tool.hint(ctx)} size={size} />
       {dialog?.kind === 'upload' && <UploadDialog />}
       {dialog?.kind === 'calibrate' && <CalibrateDialog p1={dialog.p1} p2={dialog.p2} />}
+      {dialog?.kind === 'newVariant' && <NewVariantDialog />}
     </div>
   )
 }

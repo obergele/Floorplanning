@@ -1,7 +1,47 @@
+import type { LayerRef } from '../model/layers'
 import type { Point } from '../model/types'
 
 export type ToolId =
-  'select' | 'wall' | 'rectangle' | 'door' | 'window' | 'calibrate' | 'straighten'
+  | 'select'
+  | 'pan'
+  | 'wall'
+  | 'rectangle'
+  | 'door'
+  | 'window'
+  | 'calibrate'
+  | 'straighten'
+  | 'demolish'
+  | 'room'
+  | 'apartment'
+
+/** Tools offered in the Structure tab, in toolbar order. */
+export const BASE_TOOLS: readonly ToolId[] = [
+  'select',
+  'pan',
+  'wall',
+  'rectangle',
+  'door',
+  'window',
+  'calibrate',
+  'straighten',
+]
+
+/** Tools offered in a plan tab, in toolbar order. */
+export const VARIANT_TOOLS: readonly ToolId[] = [
+  'select',
+  'pan',
+  'wall',
+  'rectangle',
+  'door',
+  'window',
+  'demolish',
+  'room',
+  'apartment',
+]
+
+export function toolsForLayer(layer: LayerRef): readonly ToolId[] {
+  return layer.kind === 'base' ? BASE_TOOLS : VARIANT_TOOLS
+}
 
 /** zoom is screen pixels per millimetre; panX/panY is where the plan origin sits on screen. */
 export interface Viewport {
@@ -17,9 +57,10 @@ export interface TextRef {
 }
 
 export interface Message extends TextRef {
-  tone: 'info' | 'error'
+  tone: 'info' | 'warning' | 'error'
 }
 
-export type Dialog = { kind: 'upload' } | { kind: 'calibrate'; p1: Point; p2: Point }
+export type Dialog =
+  { kind: 'upload' } | { kind: 'calibrate'; p1: Point; p2: Point } | { kind: 'newVariant' }
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'

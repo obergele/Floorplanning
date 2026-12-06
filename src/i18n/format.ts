@@ -16,3 +16,22 @@ export const formatDate = (iso: string, language: Language): string =>
   new Intl.DateTimeFormat(LOCALES[language], { dateStyle: 'medium', timeStyle: 'short' }).format(
     new Date(iso),
   )
+
+/**
+ * One area formatter per language, made on first use. Every pan and zoom formats each room's,
+ * apartment's, and panel row's area again, and making a formatter costs far more than using one.
+ */
+const areaFormats = new Map<Language, Intl.NumberFormat>()
+
+/** Areas are computed in mm² and shown in m² with exactly one decimal: "84,5 m²" / "84.5 m²". */
+export function formatArea(mm2: number, language: Language): string {
+  let format = areaFormats.get(language)
+  if (!format) {
+    format = new Intl.NumberFormat(LOCALES[language], {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    })
+    areaFormats.set(language, format)
+  }
+  return `${format.format(mm2 / 1_000_000)} m²`
+}

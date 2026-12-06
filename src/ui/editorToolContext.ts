@@ -22,6 +22,12 @@ export function createStoreToolContext(): ToolContext {
     get selection() {
       return store().selection
     },
+    get layer() {
+      return store().layer
+    },
+    get activeUnitId() {
+      return store().activeUnitId
+    },
     apply: (op) => store().apply(op),
     preview: (op) => {
       if (!op) {

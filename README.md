@@ -5,9 +5,10 @@
 A floor planning tool for mapping out room layouts, walls, doors, and furniture
 from a blueprint.
 
-> **Status:** milestone 1 of 3. You can upload a scan, set its scale, and trace
-> walls, doors, and windows. Plan variants, rooms, apartments, furniture, and
-> export come next. Floorplanning is a working title.
+> **Status:** milestone 2 of 3. You can upload a scan, set its scale, and trace
+> walls, doors, and windows. On top of that you can lay out plans: mark walls and
+> openings for demolition, draw rooms, and group them into apartments with live
+> floor areas. Furniture and export come next. Floorplanning is a working title.
 
 ## Goals
 

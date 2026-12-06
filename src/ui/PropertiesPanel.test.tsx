@@ -1,7 +1,13 @@
-import { render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { makeOpening, makeProject, makeWall } from '../model/testing'
+import { roomArea } from '../model/areas'
+import { sequentialIds } from '../model/ids'
+import { BASE_LAYER, variantLayer } from '../model/layers'
+import { makeOpening, makeProject, makeRoom, makeWall, PLAN_ID, withPlan } from '../model/testing'
+import type { Variant } from '../model/types'
+import { UNIT_COLORS } from '../model/units'
+import { addVariant } from '../model/variants'
 import { resetEditor, useEditor } from '../store/editorStore'
 import { PropertiesPanel } from './PropertiesPanel'
 
@@ -11,21 +17,21 @@ const present = () => {
   return p
 }
 
-beforeEach(() => {
-  resetEditor()
-  useEditor.getState().openProject(
-    makeProject({
-      walls: [
-        makeWall('w1', [0, 0], [4000, 0], { height: 2600 }),
-        makeWall('w2', [0, 0], [0, 3000], { height: 2400 }),
-      ],
-      openings: [makeOpening('o1', 'w1', { offset: 1000 })],
-    }),
-    {},
-  )
-})
+describe('PropertiesPanel in the Structure tab', () => {
+  beforeEach(() => {
+    resetEditor()
+    useEditor.getState().openProject(
+      makeProject({
+        walls: [
+          makeWall('w1', [0, 0], [4000, 0], { height: 2600 }),
+          makeWall('w2', [0, 0], [0, 3000], { height: 2400 }),
+        ],
+        openings: [makeOpening('o1', 'w1', { offset: 1000 })],
+      }),
+      {},
+    )
+  })
 
-describe('PropertiesPanel', () => {
   it('edits the height of several walls at once', async () => {
     useEditor.getState().setSelection(['w1', 'w2'])
     render(<PropertiesPanel />)
@@ -81,5 +87,338 @@ describe('PropertiesPanel', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
     expect(present().base.walls.map((w) => w.id)).toEqual(['w1'])
     expect(useEditor.getState().selection).toEqual([])
+  })
+})
+
+/** The first plan ("Current") of the open project. */
+const plan = () => present().variants[0]
+
+const room = (id: string) => {
+  const found = plan().rooms.find((r) => r.id === id)
+  if (!found) throw new Error(`no room ${id}`)
+  return found
+}
+
+const unit = (id: string) => {
+  const found = plan().units.find((u) => u.id === id)
+  if (!found) throw new Error(`no apartment ${id}`)
+  return found
+}
+
+/** A 4 m × 3 m rectangle whose left edge is at x. */
+const box = (x: number): [number, number][] => [
+  [x, 0],
+  [x + 4000, 0],
+  [x + 4000, 3000],
+  [x, 3000],
+]
+
+/**
+ * Opens a project whose structure is a 4 m × 3 m box of 100 mm walls with a door (d1), and opens
+ * its plan "Current": room r1 (on the box, in Apartment A) and room r2 (beside the box, in no
+ * apartment), 12 m² each. `patch` replaces fields of the plan.
+ */
+function openPlan(patch: Partial<Variant> = {}) {
+  resetEditor()
+  const project = withPlan(
+    makeProject({
+      walls: [
+        makeWall('w1', [0, 0], [4000, 0]),
+        makeWall('w2', [4000, 0], [4000, 3000]),
+        makeWall('w3', [4000, 3000], [0, 3000]),
+        makeWall('w4', [0, 3000], [0, 0]),
+      ],
+      openings: [makeOpening('d1', 'w1', { offset: 1000 })],
+    }),
+    {
+      rooms: [
+        makeRoom('r1', box(0), { name: 'Kitchen', unitId: 'u1' }),
+        makeRoom('r2', box(4000), { name: 'Bedroom' }),
+      ],
+      units: [{ id: 'u1', name: 'Apartment A', color: UNIT_COLORS[0] }],
+      ...patch,
+    },
+  )
+  useEditor.getState().openProject(project, {})
+  useEditor.getState().setLayer(variantLayer(PLAN_ID))
+}
+
+describe('PropertiesPanel in a plan tab', () => {
+  it('shows the plan and its apartments with areas when nothing is selected', () => {
+    openPlan()
+    render(<PropertiesPanel />)
+    expect(screen.getByLabelText('Plan name')).toHaveValue('Current')
+    expect(screen.queryByLabelText('Default wall height (mm)')).toBe(null)
+
+    const rows = within(screen.getByRole('list', { name: 'Apartments' })).getAllByRole('listitem')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]).toHaveTextContent(/^Apartment A\s*12\.0\sm²\s*1 room$/)
+    expect(screen.getByText('Total').parentElement).toHaveTextContent(/^Total\s*24\.0\sm²$/)
+    expect(screen.getByText('Not in an apartment').parentElement).toHaveTextContent(
+      /^Not in an apartment\s*12\.0\sm²$/,
+    )
+  })
+
+  it('says when the plan has no apartments yet', () => {
+    openPlan({ rooms: [], units: [] })
+    render(<PropertiesPanel />)
+    expect(screen.getByText('No apartments yet.')).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Apartments' })).toBe(null)
+    expect(screen.getByText('Total').parentElement).toHaveTextContent(/0\.0\sm²/)
+  })
+
+  it('renames the plan and ignores an empty name', async () => {
+    openPlan()
+    render(<PropertiesPanel />)
+    const field = screen.getByLabelText('Plan name')
+    await userEvent.clear(field)
+    await userEvent.type(field, '{Enter}')
+    expect(plan().name).toBe('Current')
+    expect(useEditor.getState().message).toBe(null)
+
+    await userEvent.clear(screen.getByLabelText('Plan name'))
+    await userEvent.type(screen.getByLabelText('Plan name'), 'Option 1{Enter}')
+    expect(plan().name).toBe('Option 1')
+  })
+
+  it('deletes the plan and returns to the Structure tab', async () => {
+    openPlan()
+    useEditor
+      .getState()
+      .apply((p) => addVariant(p, { id: 'plan-b', name: 'Plan B' }, sequentialIds('c')))
+    useEditor.getState().setLayer(variantLayer('plan-b'))
+    render(<PropertiesPanel />)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete plan' }))
+    expect(present().variants.map((v) => v.name)).toEqual(['Current'])
+    expect(useEditor.getState().layer).toEqual(BASE_LAYER)
+  })
+
+  it('refuses to delete the last plan', async () => {
+    openPlan()
+    render(<PropertiesPanel />)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete plan' }))
+    expect(present().variants).toHaveLength(1)
+    expect(useEditor.getState().message).toEqual({ key: 'errors.lastVariant', tone: 'error' })
+    expect(useEditor.getState().layer).toEqual(variantLayer(PLAN_ID))
+  })
+
+  it('makes a listed apartment active and selects it', async () => {
+    openPlan()
+    render(<PropertiesPanel />)
+    await userEvent.click(screen.getByRole('button', { name: /Apartment A/ }))
+    expect(useEditor.getState().activeUnitId).toBe('u1')
+    expect(useEditor.getState().selection).toEqual(['u1'])
+    expect(screen.getByLabelText('Apartment name')).toHaveValue('Apartment A')
+  })
+
+  it('adds an apartment with the next free letter and makes it active', async () => {
+    openPlan()
+    render(<PropertiesPanel />)
+    await userEvent.click(screen.getByRole('button', { name: 'Add apartment' }))
+    const units = plan().units
+    expect(units.map((u) => u.name)).toEqual(['Apartment A', 'Apartment B'])
+    expect(useEditor.getState().activeUnitId).toBe(units[1].id)
+    expect(useEditor.getState().selection).toEqual([])
+    expect(screen.getByRole('button', { name: /Apartment B/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+  })
+
+  it('edits a single room: name with suggestions, area, and apartment', async () => {
+    openPlan()
+    useEditor.getState().setSelection(['r1'])
+    render(<PropertiesPanel />)
+    expect(screen.getByText('1 room selected')).toBeInTheDocument()
+    expect(screen.getByLabelText('Area')).toHaveTextContent(/^12\.0\sm²$/)
+
+    const name = screen.getByLabelText('Room name')
+    expect(name).toHaveValue('Kitchen')
+    const suggestions = Array.from(document.querySelectorAll('datalist option'), (option) =>
+      option.getAttribute('value'),
+    )
+    expect(suggestions).toHaveLength(10)
+    expect(suggestions).toContain('Living room')
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Sauna{Enter}')
+    expect(room('r1').name).toBe('Sauna')
+
+    const apartment = screen.getByLabelText('Apartment')
+    expect(apartment).toHaveValue('u1')
+    await userEvent.selectOptions(apartment, 'None')
+    expect(room('r1').unitId).toBeUndefined()
+  })
+
+  it('refits a room to the surrounding walls', async () => {
+    openPlan({
+      rooms: [
+        makeRoom(
+          'r1',
+          [
+            [500, 500],
+            [3000, 500],
+            [3000, 2000],
+            [500, 2000],
+          ],
+          { name: 'Kitchen' },
+        ),
+      ],
+    })
+    useEditor.getState().setSelection(['r1'])
+    render(<PropertiesPanel />)
+    await userEvent.click(screen.getByRole('button', { name: 'Refit to walls' }))
+    // The walls are 100 mm thick on 4000 × 3000 centre lines: 3900 × 2900 mm inside.
+    expect(roomArea(room('r1'))).toBe(3900 * 2900)
+  })
+
+  it('refits an L-shaped room whose centroid lies in the neighbouring room', async () => {
+    // A 4 m square split by inner walls into an L (top and left) and a square room (bottom right).
+    resetEditor()
+    const project = withPlan(
+      makeProject({
+        walls: [
+          makeWall('w1', [0, 0], [4000, 0]),
+          makeWall('w2', [4000, 0], [4000, 4000]),
+          makeWall('w3', [4000, 4000], [0, 4000]),
+          makeWall('w4', [0, 4000], [0, 0]),
+          makeWall('w5', [1000, 4000], [1000, 1000]),
+          makeWall('w6', [1000, 1000], [4000, 1000]),
+        ],
+      }),
+      {
+        rooms: [
+          // Drawn on the centre lines: 7 m², centroid (1357, 1357), which is in r2's space.
+          makeRoom('r1', [
+            [0, 0],
+            [4000, 0],
+            [4000, 1000],
+            [1000, 1000],
+            [1000, 4000],
+            [0, 4000],
+          ]),
+          makeRoom('r2', [
+            [1050, 1050],
+            [3950, 1050],
+            [3950, 3950],
+            [1050, 3950],
+          ]),
+        ],
+      },
+    )
+    useEditor.getState().openProject(project, {})
+    useEditor.getState().setLayer(variantLayer(PLAN_ID))
+    useEditor.getState().setSelection(['r1'])
+    render(<PropertiesPanel />)
+    await userEvent.click(screen.getByRole('button', { name: 'Refit to walls' }))
+    // Inner faces of the 100 mm walls: 3900 × 900 across the top plus 900 × 3000 down the left.
+    expect(room('r1').polygon).toHaveLength(6)
+    expect(roomArea(room('r1'))).toBe(3900 * 900 + 900 * 3000)
+  })
+
+  it('explains when a room cannot be refitted', async () => {
+    openPlan()
+    useEditor.getState().setSelection(['r2'])
+    render(<PropertiesPanel />)
+    const before = room('r2').polygon
+    await userEvent.click(screen.getByRole('button', { name: 'Refit to walls' }))
+    expect(useEditor.getState().message).toEqual({
+      key: 'messages.refitNotEnclosed',
+      tone: 'warning',
+    })
+    expect(room('r2').polygon).toEqual(before)
+  })
+
+  it('assigns several rooms to an apartment at once and deletes them', async () => {
+    openPlan()
+    useEditor.getState().setSelection(['r1', 'r2'])
+    render(<PropertiesPanel />)
+    expect(screen.getByText('2 rooms selected')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Room name')).toBe(null)
+    const apartment = screen.getByLabelText('Apartment')
+    expect(apartment).toHaveDisplayValue('Mixed')
+    await userEvent.selectOptions(apartment, 'Apartment A')
+    expect(plan().rooms.map((r) => r.unitId)).toEqual(['u1', 'u1'])
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(plan().rooms).toEqual([])
+    expect(useEditor.getState().selection).toEqual([])
+  })
+
+  it('edits an apartment: name, colour, and entrance', async () => {
+    openPlan({
+      units: [{ id: 'u1', name: 'Apartment A', color: UNIT_COLORS[0], entranceOpeningId: 'd1' }],
+    })
+    useEditor.getState().setSelection(['u1'])
+    render(<PropertiesPanel />)
+    expect(screen.getByLabelText('Area')).toHaveTextContent(/^12\.0\sm²$/)
+
+    const name = screen.getByLabelText('Apartment name')
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Studio{Enter}')
+    expect(unit('u1').name).toBe('Studio')
+
+    expect(screen.getAllByRole('radio')).toHaveLength(UNIT_COLORS.length)
+    expect(screen.getByRole('radio', { name: 'Colour 1' })).toBeChecked()
+    await userEvent.click(screen.getByRole('radio', { name: 'Colour 3' }))
+    expect(unit('u1').color).toBe(UNIT_COLORS[2])
+    expect(screen.getByRole('radio', { name: 'Colour 3' })).toBeChecked()
+
+    expect(screen.getByText('A door is marked as the entrance.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Clear entrance' }))
+    expect(unit('u1').entranceOpeningId).toBeUndefined()
+    expect(
+      screen.getByText('Not set. Use the Apartment tool and click a door.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear entrance' })).toBe(null)
+  })
+
+  it('shows an entrance on a demolished wall as not set, and keeps the stored id', () => {
+    openPlan({
+      units: [{ id: 'u1', name: 'Apartment A', color: UNIT_COLORS[0], entranceOpeningId: 'd1' }],
+      demolishedBaseWallIds: ['w1'],
+    })
+    useEditor.getState().setSelection(['u1'])
+    render(<PropertiesPanel />)
+    expect(
+      screen.getByText('Not set. Use the Apartment tool and click a door.'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear entrance' })).toBe(null)
+    expect(unit('u1').entranceOpeningId).toBe('d1')
+  })
+
+  it('starts assigning rooms with the Apartment tool, and deletes the apartment', async () => {
+    openPlan()
+    useEditor.getState().setSelection(['u1'])
+    render(<PropertiesPanel />)
+    await userEvent.click(screen.getByRole('button', { name: 'Assign rooms' }))
+    expect(useEditor.getState().activeUnitId).toBe('u1')
+    expect(useEditor.getState().tool).toBe('apartment')
+
+    await userEvent.click(screen.getByRole('button', { name: 'Delete apartment' }))
+    expect(plan().units).toEqual([])
+    expect(room('r1').unitId).toBeUndefined()
+    expect(useEditor.getState().selection).toEqual([])
+    expect(useEditor.getState().activeUnitId).toBe(null)
+  })
+
+  it("edits the plan's own openings and walls", async () => {
+    openPlan({
+      walls: [makeWall('n1', [0, 1500], [4000, 1500])],
+      openings: [makeOpening('n2', 'n1', { offset: 500 })],
+    })
+    useEditor.getState().setSelection(['n2'])
+    render(<PropertiesPanel />)
+    expect(screen.getByText('1 opening selected')).toBeInTheDocument()
+    const width = screen.getByLabelText('Width (mm)')
+    await userEvent.clear(width)
+    await userEvent.type(width, '1000{Enter}')
+    expect(plan().openings[0].width).toBe(1000)
+
+    act(() => useEditor.getState().setSelection(['n1']))
+    expect(screen.getByText('1 wall selected')).toBeInTheDocument()
+    const height = screen.getByLabelText('Height (mm)')
+    await userEvent.clear(height)
+    await userEvent.type(height, '2800{Enter}')
+    expect(plan().walls[0].height).toBe(2800)
   })
 })

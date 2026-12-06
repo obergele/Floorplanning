@@ -1,7 +1,11 @@
 import type { ToolId } from '../store/types'
+import { createApartmentTool } from './apartmentTool'
 import { createCalibrateTool } from './calibrateTool'
+import { createDemolishTool } from './demolishTool'
 import { createOpeningTool } from './openingTool'
+import { createPanTool } from './panTool'
 import { createRectangleTool } from './rectangleTool'
+import { createRoomTool } from './roomTool'
 import { createSelectTool } from './selectTool'
 import { createStraightenTool } from './straightenTool'
 import type { Tool } from './types'
@@ -11,6 +15,8 @@ export function createTool(id: ToolId): Tool {
   switch (id) {
     case 'select':
       return createSelectTool()
+    case 'pan':
+      return createPanTool()
     case 'wall':
       return createWallTool()
     case 'rectangle':
@@ -23,5 +29,11 @@ export function createTool(id: ToolId): Tool {
       return createCalibrateTool()
     case 'straighten':
       return createStraightenTool()
+    case 'demolish':
+      return createDemolishTool()
+    case 'room':
+      return createRoomTool()
+    case 'apartment':
+      return createApartmentTool()
   }
 }

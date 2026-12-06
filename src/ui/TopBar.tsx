@@ -1,7 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { FileHandleLike } from '../io/fileAccess'
+import { BASE_LAYER, variantLayer, type LayerRef } from '../model/layers'
 import { updateProjectSettings } from '../model/project'
+import { rotateProjectClockwise, rotationCentre } from '../model/rotation'
+import type { Project } from '../model/types'
 import { useEditor } from '../store/editorStore'
 import { canRedo, canUndo } from '../store/history'
 import { LanguageSwitch } from './LanguageSwitch'
@@ -14,9 +17,35 @@ function SaveStatusText() {
   return <span className="save-status">{text}</span>
 }
 
-export function TopBar({ repo, autosaver }: ProjectStorage) {
+const sameLayer = (a: LayerRef, b: LayerRef): boolean =>
+  a.kind === 'base' ? b.kind === 'base' : b.kind === 'variant' && a.variantId === b.variantId
+
+function LayerTab({ label, layer, open }: { label: string; layer: LayerRef; open: LayerRef }) {
+  const selected = sameLayer(layer, open)
+  return (
+    <button
+      className="tab"
+      role="tab"
+      aria-selected={selected}
+      onClick={() => {
+        // Opening a tab clears the selection, so clicking the open tab again does nothing.
+        if (!selected) useEditor.getState().setLayer(layer)
+      }}
+    >
+      {label}
+    </button>
+  )
+}
+
+/** `onRotated` is told about the turned project, so the editor can fit the view to it. */
+export function TopBar({
+  repo,
+  autosaver,
+  onRotated,
+}: ProjectStorage & { onRotated?: (rotated: Project) => void }) {
   const { t } = useTranslation()
   const project = useEditor((s) => s.history?.present)
+  const layer = useEditor((s) => s.layer)
   const undoable = useEditor((s) => (s.history ? canUndo(s.history) : false))
   const redoable = useEditor((s) => (s.history ? canRedo(s.history) : false))
   const fileHandle = useRef<FileHandleLike | null>(null)
@@ -63,9 +92,25 @@ export function TopBar({ repo, autosaver }: ProjectStorage) {
           if (e.key === 'Enter') e.currentTarget.blur()
         }}
       />
-      <div className="tabs" role="tablist" aria-label={t('tabs.label')}>
-        <button className="tab" role="tab" aria-selected="true">
-          {t('tabs.structure')}
+      <div className="tabbar">
+        <div className="tabs" role="tablist" aria-label={t('tabs.label')}>
+          <LayerTab label={t('tabs.structure')} layer={BASE_LAYER} open={layer} />
+          {project.variants.map((variant) => (
+            <LayerTab
+              key={variant.id}
+              label={variant.name}
+              layer={variantLayer(variant.id)}
+              open={layer}
+            />
+          ))}
+        </div>
+        <button
+          className="tab-add"
+          aria-label={t('tabs.newPlan')}
+          title={t('tabs.newPlan')}
+          onClick={() => editor().setDialog({ kind: 'newVariant' })}
+        >
+          +
         </button>
       </div>
       <div className="topbar-actions">
@@ -74,6 +119,17 @@ export function TopBar({ repo, autosaver }: ProjectStorage) {
         </button>
         <button onClick={() => editor().redo()} disabled={!redoable}>
           {t('topbar.redo')}
+        </button>
+        <button
+          onClick={() => {
+            editor().apply(rotateProjectClockwise)
+            const rotated = editor().history?.present
+            if (rotated) onRotated?.(rotated)
+          }}
+          disabled={rotationCentre(project) === null}
+          title={t('topbar.rotateTitle')}
+        >
+          {t('topbar.rotate')}
         </button>
         <SaveStatusText />
         <button onClick={() => void save()}>{t('topbar.save')}</button>

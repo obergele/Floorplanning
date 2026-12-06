@@ -264,6 +264,9 @@ tab per variant. In the Structure tab, wall and opening tools edit the base. In
 a variant tab, they add new construction to that variant, and the demolish,
 room, apartment, and furniture tools become available.
 
+A **Rotate 90°** button in the top bar turns the whole drawing (scan, walls,
+and rooms in every plan) 90° clockwise as one undoable step.
+
 ### Guided workflow
 
 A new project walks the user through these steps. Afterwards, each step is a
@@ -338,7 +341,7 @@ The implementation plan for M3 fixes the default sizes.
 
 A room's polygon is stored when it is created. It does not follow later wall
 edits. The user can drag its corners, or use **Refit to walls**, which reruns
-detection from the room's centroid.
+detection from a point inside the room.
 
 ### Hint bar
 
@@ -355,6 +358,7 @@ The bottom bar always describes what the active tool expects next, for example
 | Delete, Backspace | Delete selection |
 | Esc | Cancel the current action, or end a wall chain |
 | R | Rotate the selected furniture by 90° |
+| H | Hand tool: a left-drag moves the view |
 | Space + drag, middle-drag | Pan |
 | Wheel | Zoom around the cursor |
 

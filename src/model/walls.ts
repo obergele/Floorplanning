@@ -1,8 +1,17 @@
 import { pointsEqual, roundPoint, type Point } from '../geometry/vec'
 import type { IdGen } from './ids'
+import {
+  BASE_LAYER,
+  layerExists,
+  layerStructure,
+  withLayerStructure,
+  type LayerRef,
+} from './layers'
 import { clampOpeningOffsets } from './openings'
 import { fail, isPositiveInt, ok, type ModelResult } from './result'
-import type { Mm, Opening, Project, Unit, Wall, WallKind } from './types'
+import { withoutUnit } from './rooms'
+import type { Mm, Opening, Project, Wall, WallKind } from './types'
+import { withoutEntrance } from './units'
 
 export interface WallSpec {
   kind: WallKind
@@ -15,10 +24,8 @@ export type WallPatch = Partial<Pick<Wall, 'kind' | 'thickness' | 'height'>>
 const validSpec = (spec: WallSpec): boolean =>
   isPositiveInt(spec.thickness) && isPositiveInt(spec.height)
 
-const withBaseWalls = (project: Project, walls: Wall[]): Project => ({
-  ...project,
-  base: { ...project.base, walls },
-})
+const withLayerWalls = (project: Project, layer: LayerRef, walls: Wall[]): Project =>
+  withLayerStructure(project, layer, { ...layerStructure(project, layer), walls })
 
 export function addWall(
   project: Project,
@@ -26,13 +33,15 @@ export function addWall(
   b: Point,
   spec: WallSpec,
   newId: IdGen,
+  layer: LayerRef = BASE_LAYER,
 ): ModelResult {
+  if (!layerExists(project, layer)) return fail('unknownElement')
   const start = roundPoint(a)
   const end = roundPoint(b)
   if (pointsEqual(start, end)) return fail('zeroLengthWall')
   if (!validSpec(spec)) return fail('invalidValue')
   const wall: Wall = { id: newId(), a: start, b: end, ...spec }
-  return ok(withBaseWalls(project, [...project.base.walls, wall]))
+  return ok(withLayerWalls(project, layer, [...layerStructure(project, layer).walls, wall]))
 }
 
 export function addRectangle(
@@ -41,7 +50,9 @@ export function addRectangle(
   c2: Point,
   spec: WallSpec,
   newId: IdGen,
+  layer: LayerRef = BASE_LAYER,
 ): ModelResult {
+  if (!layerExists(project, layer)) return fail('unknownElement')
   const p = roundPoint(c1)
   const q = roundPoint(c2)
   if (p.x === q.x || p.y === q.y) return fail('degenerateRectangle')
@@ -53,7 +64,7 @@ export function addRectangle(
     b: corners[(i + 1) % 4],
     ...spec,
   }))
-  return ok(withBaseWalls(project, [...project.base.walls, ...walls]))
+  return ok(withLayerWalls(project, layer, [...layerStructure(project, layer).walls, ...walls]))
 }
 
 export function updateWalls(
@@ -76,11 +87,19 @@ export function updateWalls(
   })
 }
 
-/** Moves every base wall end that lies exactly at `from`, so joined walls stay joined. */
-export function moveWallEndpoint(project: Project, from: Point, to: Point): ModelResult {
+/**
+ * Moves every end of the layer's own walls that lies exactly at `from`, so joined walls stay
+ * joined. In a plan, base walls ending there do not move.
+ */
+export function moveWallEndpoint(
+  project: Project,
+  from: Point,
+  to: Point,
+  layer: LayerRef = BASE_LAYER,
+): ModelResult {
   const target = roundPoint(to)
   let moved = false
-  const walls = project.base.walls.map((w) => {
+  const walls = layerStructure(project, layer).walls.map((w) => {
     const atA = pointsEqual(w.a, from)
     const atB = pointsEqual(w.b, from)
     if (!atA && !atB) return w
@@ -89,12 +108,13 @@ export function moveWallEndpoint(project: Project, from: Point, to: Point): Mode
   })
   if (!moved) return fail('unknownElement')
   if (walls.some((w) => pointsEqual(w.a, w.b))) return fail('zeroLengthWall')
-  return ok(clampOpeningOffsets(withBaseWalls(project, walls)))
+  return ok(clampOpeningOffsets(withLayerWalls(project, layer, walls)))
 }
 
-const withoutEntrance = (unit: Unit): Unit => ({ id: unit.id, name: unit.name, color: unit.color })
-
-/** Deletes walls and openings by id. Openings on deleted walls go too, as do references to them. */
+/**
+ * Deletes walls, openings, rooms, apartments, and furniture by id. Openings on deleted walls go
+ * too, as do references to deleted elements: demolition marks, entrances, and rooms' apartments.
+ */
 export function deleteElements(project: Project, ids: readonly string[]): ModelResult {
   const doomed = new Set(ids)
   const allWalls = [...project.base.walls, ...project.variants.flatMap((v) => v.walls)]
@@ -115,11 +135,17 @@ export function deleteElements(project: Project, ids: readonly string[]): ModelR
       openings: v.openings.filter(keep),
       demolishedBaseWallIds: v.demolishedBaseWallIds.filter((id) => !removedWalls.has(id)),
       demolishedBaseOpeningIds: v.demolishedBaseOpeningIds.filter((id) => !removedOpenings.has(id)),
-      units: v.units.map((u) =>
-        u.entranceOpeningId !== undefined && removedOpenings.has(u.entranceOpeningId)
-          ? withoutEntrance(u)
-          : u,
-      ),
+      units: v.units
+        .filter((u) => !doomed.has(u.id))
+        .map((u) =>
+          u.entranceOpeningId !== undefined && removedOpenings.has(u.entranceOpeningId)
+            ? withoutEntrance(u)
+            : u,
+        ),
+      rooms: v.rooms
+        .filter((r) => !doomed.has(r.id))
+        .map((r) => (r.unitId !== undefined && doomed.has(r.unitId) ? withoutUnit(r) : r)),
+      furniture: v.furniture.filter((f) => !doomed.has(f.id)),
     })),
   })
 }

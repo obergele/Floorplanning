@@ -1,10 +1,18 @@
 import { create } from 'zustand'
 import { HISTORY_LIMIT } from '../model/defaults'
+import { BASE_LAYER, findVariant, layerExists, type LayerRef } from '../model/layers'
 import { elementIds } from '../model/project'
 import { ok, type ModelResult } from '../model/result'
 import type { Project, WallKind } from '../model/types'
 import { canRedo, canUndo, commit, createHistory, redo, undo, type History } from './history'
-import type { Dialog, Message, SaveStatus, ToolId, Viewport } from './types'
+import {
+  toolsForLayer,
+  type Dialog,
+  type Message,
+  type SaveStatus,
+  type ToolId,
+  type Viewport,
+} from './types'
 
 export interface EditorState {
   history: History<Project> | null
@@ -19,6 +27,10 @@ export interface EditorState {
   message: Message | null
   dialog: Dialog | null
   saveStatus: SaveStatus
+  /** The tab being edited: the structure (base) or one plan. */
+  layer: LayerRef
+  /** The apartment the Apartment tool works on; always one of the active plan's apartments. */
+  activeUnitId: string | null
 }
 
 export interface EditorActions {
@@ -37,6 +49,8 @@ export interface EditorActions {
   showMessage(message: Message | null): void
   setDialog(dialog: Dialog | null): void
   setSaveStatus(status: SaveStatus): void
+  setLayer(layer: LayerRef): void
+  setActiveUnit(unitId: string | null): void
 }
 
 export const initialEditorState: EditorState = {
@@ -50,6 +64,8 @@ export const initialEditorState: EditorState = {
   message: null,
   dialog: null,
   saveStatus: 'idle',
+  layer: BASE_LAYER,
+  activeUnitId: null,
 }
 
 function pruneSelection(selection: string[], project: Project): string[] {
@@ -57,6 +73,25 @@ function pruneSelection(selection: string[], project: Project): string[] {
   const ids = elementIds(project)
   const kept = selection.filter((id) => ids.has(id))
   return kept.length === selection.length ? selection : kept
+}
+
+const toolFor = (layer: LayerRef, tool: ToolId): ToolId =>
+  toolsForLayer(layer).includes(tool) ? tool : 'select'
+
+type Followed = Pick<EditorState, 'selection' | 'layer' | 'activeUnitId' | 'tool'>
+
+/** Editor state that must follow the project when it changes: stale ids, a deleted plan or apartment. */
+function followProject(state: EditorState, project: Project): Followed {
+  const layer = layerExists(project, state.layer) ? state.layer : BASE_LAYER
+  const variant = layer.kind === 'variant' ? findVariant(project, layer.variantId) : undefined
+  const unitId = state.activeUnitId
+  const unitExists = unitId !== null && variant?.units.some((u) => u.id === unitId) === true
+  return {
+    selection: pruneSelection(state.selection, project),
+    layer,
+    activeUnitId: unitExists ? unitId : null,
+    tool: toolFor(layer, state.tool),
+  }
 }
 
 export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
@@ -68,7 +103,8 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   closeProject: () => set({ ...initialEditorState }),
 
   apply: (op) => {
-    const { history } = get()
+    const state = get()
+    const { history } = state
     if (!history) return false
     const result = op(history.present)
     if (!result.ok) {
@@ -79,7 +115,7 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
     set({
       history: commit(history, next, HISTORY_LIMIT),
       preview: null,
-      selection: pruneSelection(get().selection, next),
+      ...followProject(state, next),
     })
     return true
   },
@@ -91,17 +127,19 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   addImage: (imageId, blob) => set((s) => ({ images: { ...s.images, [imageId]: blob } })),
 
   undo: () => {
-    const { history, selection } = get()
+    const state = get()
+    const { history } = state
     if (!history || !canUndo(history)) return
     const next = undo(history)
-    set({ history: next, preview: null, selection: pruneSelection(selection, next.present) })
+    set({ history: next, preview: null, ...followProject(state, next.present) })
   },
 
   redo: () => {
-    const { history, selection } = get()
+    const state = get()
+    const { history } = state
     if (!history || !canRedo(history)) return
     const next = redo(history)
-    set({ history: next, preview: null, selection: pruneSelection(selection, next.present) })
+    set({ history: next, preview: null, ...followProject(state, next.present) })
   },
 
   setPreview: (preview) => set({ preview }),
@@ -112,6 +150,14 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   showMessage: (message) => set({ message }),
   setDialog: (dialog) => set({ dialog }),
   setSaveStatus: (saveStatus) => set({ saveStatus }),
+
+  setLayer: (layer) => {
+    const { history, tool } = get()
+    if (!history || !layerExists(history.present, layer)) return
+    set({ layer, selection: [], preview: null, activeUnitId: null, tool: toolFor(layer, tool) })
+  },
+
+  setActiveUnit: (activeUnitId) => set({ activeUnitId }),
 }))
 
 export const selectRenderedProject = (s: EditorState): Project | null =>

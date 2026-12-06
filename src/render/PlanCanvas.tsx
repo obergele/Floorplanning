@@ -1,6 +1,7 @@
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Point, Project } from '../model/types'
+import { findVariant, resolvePlan, type LayerRef } from '../model/layers'
+import type { Point, Project, Unit } from '../model/types'
 import type { Viewport } from '../store/types'
 import { BackdropLayer } from './BackdropLayer'
 import './canvas.css'
@@ -8,6 +9,8 @@ import { isTypingTarget } from './dom'
 import { OpeningLayer } from './OpeningLayer'
 import type { OverlayShape } from './overlay'
 import { OverlayLayer } from './OverlayLayer'
+import { RoomLayer } from './RoomLayer'
+import { UnitLabelLayer } from './UnitLabelLayer'
 import { screenToModel, zoomAt, type Size } from './viewport'
 import { WallLayer } from './WallLayer'
 
@@ -20,10 +23,14 @@ export interface CanvasPointer {
 
 export interface PlanCanvasProps {
   project: Project
+  /** The tab shown: the structure, or one plan resolved from it. */
+  layer: LayerRef
   imageUrl: string | null
   viewport: Viewport
   selection: readonly string[]
   overlay: readonly OverlayShape[]
+  /** The Hand tool is active: a left-drag moves the view instead of reaching the tool. */
+  handTool?: boolean
   onViewportChange(viewport: Viewport): void
   onPointerDown(pointer: CanvasPointer): void
   onPointerMove(pointer: CanvasPointer): void
@@ -37,11 +44,24 @@ interface PanDrag {
   viewport: Viewport
 }
 
+const NO_IDS: ReadonlySet<string> = new Set()
+
+/** Opening id → colour of the apartment whose entrance it is. */
+function entranceColors(units: readonly Unit[]): Map<string, string> {
+  const colors = new Map<string, string>()
+  for (const unit of units) {
+    if (unit.entranceOpeningId) colors.set(unit.entranceOpeningId, unit.color)
+  }
+  return colors
+}
+
 export function PlanCanvas(props: PlanCanvasProps) {
   const { t } = useTranslation()
   const svgRef = useRef<SVGSVGElement>(null)
   const panDrag = useRef<PanDrag | null>(null)
-  const spaceHeld = useRef(false)
+  // State rather than refs, because both change the cursor.
+  const [spaceHeld, setSpaceHeld] = useState(false)
+  const [panning, setPanning] = useState(false)
   const latest = useRef(props)
 
   useEffect(() => {
@@ -68,18 +88,22 @@ export function PlanCanvas(props: PlanCanvasProps) {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.code === 'Space' && !isTypingTarget(e.target)) {
-        spaceHeld.current = true
+        setSpaceHeld(true)
         e.preventDefault()
       }
     }
     const up = (e: KeyboardEvent) => {
-      if (e.code === 'Space') spaceHeld.current = false
+      if (e.code === 'Space') setSpaceHeld(false)
     }
+    // A key released while another window has the focus never reports its keyup.
+    const release = () => setSpaceHeld(false)
     window.addEventListener('keydown', down)
     window.addEventListener('keyup', up)
+    window.addEventListener('blur', release)
     return () => {
       window.removeEventListener('keydown', down)
       window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', release)
     }
   }, [])
 
@@ -92,6 +116,9 @@ export function PlanCanvas(props: PlanCanvasProps) {
     observer.observe(svg)
     return () => observer.disconnect()
   }, [])
+
+  /** With the Hand tool or with Space held, a left-drag moves the view. */
+  const leftDragPans = spaceHeld || props.handTool === true
 
   const toPointer = (e: ReactPointerEvent<SVGSVGElement>): CanvasPointer => {
     const rect = e.currentTarget.getBoundingClientRect()
@@ -108,17 +135,32 @@ export function PlanCanvas(props: PlanCanvasProps) {
     } catch {
       // NotFoundError when the pointer is no longer active. Capture is only a convenience.
     }
-    if (e.button === 1 || (e.button === 0 && spaceHeld.current)) {
+    if (e.button === 1 || (e.button === 0 && leftDragPans)) {
       e.preventDefault()
       panDrag.current = { startX: e.clientX, startY: e.clientY, viewport: props.viewport }
+      setPanning(true)
       return
     }
     if (e.button === 0) props.onPointerDown(toPointer(e))
   }
 
+  /**
+   * Ends a pan drag, also one whose pointer-up never arrives: after a pointercancel, a lost pointer
+   * capture (e.g. Alt+Tab mid-drag), or a move with no button held. The tool is not involved.
+   */
+  const endPan = () => {
+    if (!panDrag.current) return
+    panDrag.current = null
+    setPanning(false)
+  }
+
   const handlePointerMove = (e: ReactPointerEvent<SVGSVGElement>) => {
     const drag = panDrag.current
     if (drag) {
+      if (e.buttons === 0) {
+        endPan()
+        return
+      }
       props.onViewportChange({
         ...drag.viewport,
         panX: drag.viewport.panX + e.clientX - drag.startX,
@@ -131,34 +173,49 @@ export function PlanCanvas(props: PlanCanvasProps) {
 
   const handlePointerUp = (e: ReactPointerEvent<SVGSVGElement>) => {
     if (panDrag.current) {
-      panDrag.current = null
+      endPan()
       return
     }
     if (e.button === 0) props.onPointerUp(toPointer(e))
   }
 
   const { zoom, panX, panY } = props.viewport
+  const cursor = panning ? ' plan-canvas--grabbing' : leftDragPans ? ' plan-canvas--grab' : ''
   const selected = new Set(props.selection)
+  const plan = resolvePlan(props.project, props.layer)
+  const variant =
+    props.layer.kind === 'variant' ? findVariant(props.project, props.layer.variantId) : undefined
   return (
     <svg
       ref={svgRef}
-      className="plan-canvas"
+      className={`plan-canvas${cursor}`}
       data-testid="plan-canvas"
       role="img"
       aria-label={t('canvas.label')}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
+      onPointerCancel={endPan}
+      onLostPointerCapture={endPan}
       onContextMenu={(e) => e.preventDefault()}
     >
       <g transform={`translate(${panX} ${panY}) scale(${zoom})`}>
         <BackdropLayer backdrop={props.project.backdrop} imageUrl={props.imageUrl} />
-        <WallLayer walls={props.project.base.walls} selected={selected} />
-        <OpeningLayer
-          walls={props.project.base.walls}
-          openings={props.project.base.openings}
+        <RoomLayer rooms={plan.rooms} units={plan.units} selected={selected} zoom={zoom} />
+        <WallLayer
+          walls={plan.walls}
+          demolished={plan.demolishedWalls}
+          newIds={variant ? plan.ownWallIds : NO_IDS}
           selected={selected}
         />
+        <OpeningLayer
+          walls={[...plan.walls, ...plan.demolishedWalls]}
+          openings={plan.openings}
+          demolished={plan.demolishedOpenings}
+          selected={selected}
+          entrances={entranceColors(plan.units)}
+        />
+        <UnitLabelLayer variant={variant} zoom={zoom} />
         <OverlayLayer shapes={props.overlay} zoom={zoom} />
       </g>
     </svg>

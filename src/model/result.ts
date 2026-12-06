@@ -8,6 +8,9 @@ export type ModelError =
   | 'invalidValue'
   | 'calibrationTooShort'
   | 'unknownElement'
+  | 'invalidRoom'
+  | 'lastVariant'
+  | 'notADoor'
 
 export type ModelResult = { ok: true; project: Project } | { ok: false; error: ModelError }
 

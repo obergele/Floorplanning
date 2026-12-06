@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { sequentialIds } from '../model/ids'
-import { makeProject } from '../model/testing'
+import { variantLayer } from '../model/layers'
+import { makeProject, PLAN_ID } from '../model/testing'
 import { createRectangleTool } from './rectangleTool'
 import { createTestContext } from './testing'
 
@@ -34,5 +35,14 @@ describe('rectangle tool', () => {
     tool.pointerDown(at(0, 0), ctx)
     tool.pointerUp(at(4000, 0), ctx)
     expect(state.messages).toEqual([{ key: 'errors.degenerateRectangle', tone: 'error' }])
+  })
+
+  it('adds the four walls to the plan in a plan tab', () => {
+    const { ctx, state } = createTestContext(makeProject(), { layer: variantLayer(PLAN_ID) })
+    const tool = createRectangleTool(sequentialIds('n'))
+    tool.pointerDown(at(0, 0), ctx)
+    tool.pointerUp(at(4000, 3000), ctx)
+    expect(state.project.base.walls).toEqual([])
+    expect(state.project.variants[0].walls.map((w) => w.id)).toEqual(['n1', 'n2', 'n3', 'n4'])
   })
 })

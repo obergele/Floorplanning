@@ -1,6 +1,8 @@
-import { snapPoint, type SnapResult } from '../geometry/snap'
+import { snapPoint, type SnapResult, type SnapSegment } from '../geometry/snap'
 import type { Point } from '../geometry/vec'
+import { wallPolygon } from '../geometry/wallShape'
 import { WALL_THICKNESS } from '../model/defaults'
+import { resolvePlan } from '../model/layers'
 import type { Wall } from '../model/types'
 import type { WallSpec } from '../model/walls'
 import { pxToModel, SNAP_TOLERANCE_PX, type ToolContext } from './types'
@@ -11,15 +13,52 @@ export interface SnapRequest {
   exclude?: (wall: Wall) => boolean
 }
 
+/** Snaps to the walls that stand in the active tab: in a plan, base walls not demolished plus its own. */
 export function snapFor(ctx: ToolContext, raw: Point, request: SnapRequest): SnapResult {
+  const standing = resolvePlan(ctx.project, ctx.layer).walls
   const exclude = request.exclude
-  const walls = exclude ? ctx.project.base.walls.filter((w) => !exclude(w)) : ctx.project.base.walls
+  const walls = exclude ? standing.filter((w) => !exclude(w)) : standing
   return snapPoint(raw, {
     segments: walls,
     anchor: request.anchor,
     tolerance: pxToModel(SNAP_TOLERANCE_PX, ctx.zoom),
     enabled: !request.altKey,
   })
+}
+
+export interface RoomSnapRequest {
+  anchor?: Point
+  altKey: boolean
+  /** A room whose edges are no snap target, e.g. the one whose corner is being dragged. */
+  excludeRoomId?: string
+  /** More segments to snap to, e.g. the edges of an outline being drawn. */
+  extra?: readonly SnapSegment[]
+}
+
+const edgesOf = (points: readonly Point[]): SnapSegment[] =>
+  points.map((a, i) => ({ a, b: points[(i + 1) % points.length] }))
+
+/**
+ * Snapping for room corners. Rooms reach the inner faces of walls, so corners snap to the edges of
+ * the standing walls' footprints rather than to their centre lines, and to the plan's other rooms.
+ */
+export function snapRoomPoint(ctx: ToolContext, raw: Point, request: RoomSnapRequest): SnapResult {
+  const plan = resolvePlan(ctx.project, ctx.layer)
+  const faces = plan.walls.flatMap((w) => edgesOf(wallPolygon(w, plan.walls)))
+  const roomEdges = plan.rooms
+    .filter((r) => r.id !== request.excludeRoomId)
+    .flatMap((r) => edgesOf(r.polygon))
+  return snapPoint(raw, {
+    segments: [...faces, ...roomEdges, ...(request.extra ?? [])],
+    anchor: request.anchor,
+    tolerance: pxToModel(SNAP_TOLERANCE_PX, ctx.zoom),
+    enabled: !request.altKey,
+  })
+}
+
+/** The plan the tool edits, or null in the Structure tab. */
+export function variantIdOf(ctx: ToolContext): string | null {
+  return ctx.layer.kind === 'variant' ? ctx.layer.variantId : null
 }
 
 /** New walls use the wall type chosen in the toolbar and the project's default height. */

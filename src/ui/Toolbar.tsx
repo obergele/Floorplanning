@@ -1,32 +1,23 @@
 import { useTranslation } from 'react-i18next'
 import { WALL_KINDS } from '../model/types'
 import { useEditor } from '../store/editorStore'
-import type { ToolId } from '../store/types'
-
-const TOOLS: { id: ToolId; label: string }[] = [
-  { id: 'select', label: 'tools.select' },
-  { id: 'wall', label: 'tools.wall' },
-  { id: 'rectangle', label: 'tools.rectangle' },
-  { id: 'door', label: 'tools.door' },
-  { id: 'window', label: 'tools.window' },
-  { id: 'calibrate', label: 'tools.calibrate' },
-  { id: 'straighten', label: 'tools.straighten' },
-]
+import { toolsForLayer } from '../store/types'
 
 export function Toolbar() {
   const { t } = useTranslation()
   const active = useEditor((s) => s.tool)
   const wallKind = useEditor((s) => s.wallKind)
+  const layer = useEditor((s) => s.layer)
   return (
     <aside className="toolbar" aria-label={t('tools.label')}>
-      {TOOLS.map((tool) => (
+      {toolsForLayer(layer).map((id) => (
         <button
-          key={tool.id}
+          key={id}
           className="tool-button"
-          aria-pressed={active === tool.id}
-          onClick={() => useEditor.getState().setTool(tool.id)}
+          aria-pressed={active === id}
+          onClick={() => useEditor.getState().setTool(id)}
         >
-          {t(tool.label)}
+          {t(`tools.${id}`)}
         </button>
       ))}
       <label className="field">
@@ -45,12 +36,14 @@ export function Toolbar() {
           ))}
         </select>
       </label>
-      <button
-        className="tool-button"
-        onClick={() => useEditor.getState().setDialog({ kind: 'upload' })}
-      >
-        {t('tools.upload')}
-      </button>
+      {layer.kind === 'base' && (
+        <button
+          className="tool-button"
+          onClick={() => useEditor.getState().setDialog({ kind: 'upload' })}
+        >
+          {t('tools.upload')}
+        </button>
+      )}
     </aside>
   )
 }

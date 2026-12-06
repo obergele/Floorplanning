@@ -10,6 +10,7 @@ export type OverlayShape =
   | { kind: 'measure'; from: Point; to: Point }
   | { kind: 'box'; from: Point; to: Point }
   | { kind: 'handle'; at: Point }
+  | { kind: 'previewRoom'; points: Point[] }
 
 export const guidesToOverlay = (guides: readonly SnapGuide[]): OverlayShape[] =>
   guides.map((g) =>

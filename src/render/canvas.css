@@ -7,9 +7,38 @@
   user-select: none;
   cursor: crosshair;
 }
+/* A left-drag moves the view: the Hand tool is active or Space is held. */
+.plan-canvas--grab {
+  cursor: grab;
+}
+/* The view is being moved, by any of the three ways. */
+.plan-canvas--grabbing {
+  cursor: grabbing;
+}
 
 .plan-canvas * {
   vector-effect: non-scaling-stroke;
+}
+
+/* Rooms take their fill colour and opacity from attributes, so no fill is set here. */
+.room {
+  stroke: #64748b;
+  stroke-width: 1px;
+}
+.room.is-selected {
+  stroke: #2563eb;
+  stroke-width: 2.5px;
+}
+.room-label,
+.unit-label {
+  fill: #0f172a;
+  font-family: system-ui, sans-serif;
+  paint-order: stroke;
+  stroke: #ffffff;
+  stroke-width: 3px;
+}
+.unit-label {
+  font-weight: 600;
 }
 
 .wall--exterior {
@@ -20,6 +49,16 @@
 }
 .wall--partition {
   fill: #7b8794;
+}
+/* New construction in a plan. Teal, because the UI accent blue marks the selection. */
+.wall--new {
+  fill: #0f766e;
+}
+.wall--demolished {
+  fill: none;
+  stroke: #dc2626;
+  stroke-width: 1.5px;
+  stroke-dasharray: 6 4;
 }
 .wall.is-selected {
   fill: #2563eb;
@@ -38,6 +77,25 @@
 .opening-arc {
   stroke-dasharray: 4 3;
 }
+/* An apartment entrance: the group's stroke attribute holds the apartment's colour. */
+.opening.is-entrance .opening-leaf,
+.opening.is-entrance .opening-arc,
+.opening.is-entrance .opening-pane {
+  stroke: inherit;
+  stroke-width: 2.5px;
+}
+.opening--demolished .opening-gap {
+  fill: none;
+  stroke: #dc2626;
+  stroke-width: 1.5px;
+  stroke-dasharray: 6 4;
+}
+.opening--demolished .opening-leaf,
+.opening--demolished .opening-arc,
+.opening--demolished .opening-pane {
+  stroke: #dc2626;
+  stroke-dasharray: 6 4;
+}
 .opening.is-selected .opening-gap {
   fill: #dbeafe;
 }
@@ -52,6 +110,12 @@
   fill: rgba(37, 99, 235, 0.35);
   stroke: #2563eb;
   stroke-width: 1px;
+}
+.overlay-room {
+  fill: rgba(37, 99, 235, 0.12);
+  stroke: #2563eb;
+  stroke-width: 1.5px;
+  stroke-dasharray: 4 3;
 }
 .overlay-guide {
   stroke: #f97316;

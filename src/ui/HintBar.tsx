@@ -10,9 +10,16 @@ import {
   type Size,
 } from '../render/viewport'
 import { useEditor } from '../store/editorStore'
-import type { TextRef } from '../store/types'
+import type { Message, TextRef } from '../store/types'
 
 const MESSAGE_MS = 5000
+
+/** Extra class per message tone. Hints and info messages keep the plain style. */
+const TONE_CLASS: Record<Message['tone'], string> = {
+  info: '',
+  warning: ' hint--warning',
+  error: ' hint--error',
+}
 
 export function HintBar({ hint, size }: { hint: TextRef; size: Size }) {
   const { t } = useTranslation()
@@ -40,7 +47,7 @@ export function HintBar({ hint, size }: { hint: TextRef; size: Size }) {
 
   return (
     <footer className="hintbar">
-      <p className={`hint${message?.tone === 'error' ? ' hint--error' : ''}`} role="status">
+      <p className={`hint${message ? TONE_CLASS[message.tone] : ''}`} role="status">
         {t(shown.key, shown.params ?? {})}
       </p>
       <label className="zoom">
