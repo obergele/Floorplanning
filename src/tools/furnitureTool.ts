@@ -3,7 +3,7 @@ import type { Point } from '../geometry/vec'
 import i18n from '../i18n'
 import { addFurniture } from '../model/furniture'
 import { newId as defaultNewId, type IdGen } from '../model/ids'
-import { furniturePose, variantIdOf } from './shared'
+import { furniturePose, selectionKeyDown, variantIdOf } from './shared'
 import type { Tool, ToolContext } from './types'
 
 /**
@@ -44,7 +44,7 @@ export function placeFurniture(
 
 /**
  * Places the item armed in the furniture library where the plan is clicked. R turns the next item
- * a quarter turn; Esc disarms the library.
+ * a quarter turn; Esc disarms the library. With nothing armed, R and Delete edit the selection.
  */
 export function createFurnitureTool(newId: IdGen = defaultNewId): Tool {
   let cursor: { point: Point; altKey: boolean } | null = null
@@ -74,7 +74,8 @@ export function createFurnitureTool(newId: IdGen = defaultNewId): Tool {
     pointerUp() {},
 
     keyDown(e, ctx) {
-      if (!armed(ctx)) return false
+      // With nothing armed, R and Delete act on the selection, as in the Select tool.
+      if (!armed(ctx)) return selectionKeyDown(e, ctx)
       if (e.key === 'r' || e.key === 'R') {
         rotationDeg = (rotationDeg + 90) % 360
         return true

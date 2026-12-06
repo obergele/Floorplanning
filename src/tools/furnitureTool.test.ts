@@ -104,6 +104,19 @@ describe('furniture tool', () => {
     expect(tool.keyDown({ key: 'r' }, ctx)).toBe(false)
   })
 
+  it('turns the selected item with R and deletes it with Delete while nothing is armed', () => {
+    const { ctx, state, tool } = setup()
+    tool.pointerDown(at(3000, 3000), ctx)
+    tool.pointerUp(at(3000, 3000), ctx)
+    tool.keyDown({ key: 'Escape' }, ctx)
+    expect(state.selection).toEqual(['f1'])
+    expect(tool.keyDown({ key: 'r' }, ctx)).toBe(true)
+    expect(furniture(state)[0].rotationDeg).toBe(90)
+    expect(tool.keyDown({ key: 'Delete' }, ctx)).toBe(true)
+    expect(furniture(state)).toEqual([])
+    expect(state.selection).toEqual([])
+  })
+
   it('does nothing in the Structure tab', () => {
     const { ctx, state, tool } = setup({ layer: BASE_LAYER })
     tool.pointerMove(at(3000, 3000), ctx)

@@ -3,13 +3,7 @@ import { boxCorners } from '../geometry/orientedBox'
 import type { SnapGuide } from '../geometry/snap'
 import { add, distance, dot, lerp, pointsEqual, sub, type Point } from '../geometry/vec'
 import { MIN_FURNITURE_SIZE } from '../model/defaults'
-import {
-  findFurnitureAt,
-  furnitureBox,
-  moveFurniture,
-  rotateFurniture,
-  updateFurniture,
-} from '../model/furniture'
+import { findFurnitureAt, furnitureBox, moveFurniture, updateFurniture } from '../model/furniture'
 import { findStandingWall, layerStructure, resolvePlan } from '../model/layers'
 import { hitTestOpening, moveOpening, openingSegment } from '../model/openings'
 import type { ModelResult } from '../model/result'
@@ -17,7 +11,7 @@ import { findRoomAt, moveRoomCorner } from '../model/rooms'
 import { slideRange, slideWall, type SlideRange } from '../model/slideWall'
 import type { FurnitureItem, Project, Room } from '../model/types'
 import { alongWall } from '../model/wallMath'
-import { deleteElements, moveWallEndpoint } from '../model/walls'
+import { moveWallEndpoint } from '../model/walls'
 import { guidesToOverlay, type OverlayShape } from '../render/overlay'
 import {
   BOX_SIDES,
@@ -27,7 +21,7 @@ import {
   sideHandle,
   type BoxSide,
 } from './furnitureHandles'
-import { furniturePose, snapFor, snapRoomPoint, variantIdOf } from './shared'
+import { furniturePose, selectionKeyDown, snapFor, snapRoomPoint, variantIdOf } from './shared'
 import { HIT_TOLERANCE_PX, pxToModel, type Tool, type ToolContext } from './types'
 
 /** Screen distance from an item's front edge to its turning handle. */
@@ -124,11 +118,6 @@ function selectedFurniture(ctx: ToolContext): FurnitureItem | null {
     resolvePlan(ctx.project, ctx.layer).furniture.find((f) => f.id === ctx.selection[0]) ?? null
   )
 }
-
-const selectedFurnitureIds = (ctx: ToolContext): string[] =>
-  resolvePlan(ctx.project, ctx.layer)
-    .furniture.filter((f) => ctx.selection.includes(f.id))
-    .map((f) => f.id)
 
 const rotateHandleAt = (item: FurnitureItem, zoom: number): Point =>
   rotateHandle(furnitureBox(item), ROTATE_HANDLE_PX / zoom)
@@ -369,21 +358,7 @@ export function createSelectTool(): Tool {
       }
     },
 
-    keyDown(e, ctx) {
-      if (e.key === 'r' || e.key === 'R') {
-        const variantId = variantIdOf(ctx)
-        const ids = selectedFurnitureIds(ctx)
-        if (!variantId || ids.length === 0) return false
-        ctx.apply((p) => rotateFurniture(p, variantId, ids, 90))
-        return true
-      }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && ctx.selection.length > 0) {
-        const ids = [...ctx.selection]
-        if (ctx.apply((p) => deleteElements(p, ids))) ctx.setSelection([])
-        return true
-      }
-      return false
-    },
+    keyDown: selectionKeyDown,
 
     cancel(ctx) {
       if (state.mode !== 'idle' && state.mode !== 'box') ctx.preview(null)

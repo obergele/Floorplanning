@@ -3,10 +3,11 @@ import { snapPoint, type SnapResult, type SnapSegment } from '../geometry/snap'
 import type { Point } from '../geometry/vec'
 import { wallFaces, wallPolygon } from '../geometry/wallShape'
 import { WALL_THICKNESS } from '../model/defaults'
+import { rotateFurniture } from '../model/furniture'
 import { resolvePlan } from '../model/layers'
 import type { Wall } from '../model/types'
-import type { WallSpec } from '../model/walls'
-import { pxToModel, SNAP_TOLERANCE_PX, type ToolContext } from './types'
+import { deleteElements, type WallSpec } from '../model/walls'
+import { pxToModel, SNAP_TOLERANCE_PX, type ToolContext, type ToolKey } from './types'
 
 export interface SnapRequest {
   anchor?: Point
@@ -60,6 +61,29 @@ export function snapRoomPoint(ctx: ToolContext, raw: Point, request: RoomSnapReq
 /** The plan the tool edits, or null in the Structure tab. */
 export function variantIdOf(ctx: ToolContext): string | null {
   return ctx.layer.kind === 'variant' ? ctx.layer.variantId : null
+}
+
+/**
+ * The keys that edit the selection, in the Select tool and in the Furniture tool while nothing is
+ * armed: R turns the selected furniture a quarter turn, and Delete or Backspace deletes the
+ * selection. False when the key is not one of these or has nothing to act on.
+ */
+export function selectionKeyDown(e: ToolKey, ctx: ToolContext): boolean {
+  if (e.key === 'r' || e.key === 'R') {
+    const variantId = variantIdOf(ctx)
+    const ids = resolvePlan(ctx.project, ctx.layer)
+      .furniture.filter((f) => ctx.selection.includes(f.id))
+      .map((f) => f.id)
+    if (!variantId || ids.length === 0) return false
+    ctx.apply((p) => rotateFurniture(p, variantId, ids, 90))
+    return true
+  }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && ctx.selection.length > 0) {
+    const ids = [...ctx.selection]
+    if (ctx.apply((p) => deleteElements(p, ids))) ctx.setSelection([])
+    return true
+  }
+  return false
 }
 
 /** New walls use the wall type chosen in the toolbar and the project's default height. */
