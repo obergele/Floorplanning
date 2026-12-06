@@ -102,7 +102,9 @@ moved walls stand.
 - **Structure tab:** dragging structure walls also stretches each plan's own walls attached to
   them (rules 3 and 4), in every plan where those walls stand, and moves that plan's own openings
   on changed walls. If a plan's own wall would have to stretch but cannot, the structure wall
-  cannot move. Plans where the dragged wall is demolished are left alone.
+  cannot move. Where the dragged walls are demolished in a plan, that plan's rooms and its own
+  walls attached to them stay as they are; its openings on stretched structure walls still keep
+  their place, and its walls attached to those still hold.
 - **Plan tab:** only the plan's own walls move or stretch; structure walls are fixed rails.
 
 ### 2.7 Hint

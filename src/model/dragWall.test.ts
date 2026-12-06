@@ -283,6 +283,44 @@ describe('dragWall', () => {
     expect(furthestShift(project, BASE_LAYER, 'p', 0, 1500)).toBe(1000)
   })
 
+  it("moves a plan's own door on a stretched structure wall, also where the dragged wall is demolished", () => {
+    const project = withPlan(
+      makeProject({
+        walls: [
+          ...box,
+          makeWall('p1', [2000, 0], [2000, 3000]),
+          makeWall('q1', [2000, 1500], [4000, 1500]),
+        ],
+      }),
+      { demolishedBaseWallIds: ['p1'], openings: [makeOpening('d1', 'q1', { offset: 1000 })] },
+    )
+    expect(offsetOf(unwrap(dragWall(project, BASE_LAYER, 'p1', 500)), 'd1')).toBe(500)
+  })
+
+  it('keeps an end that slides along a slanted wall on it, at every shift', () => {
+    // p rests on t1 0.95 mm off its centre line, within the 1 mm tolerance.
+    const offset = makeProject({
+      walls: [
+        makeWall('t1', [0, 0], [3000, 1000], exterior),
+        makeWall('p', [1503, 500], [1503, 3000]),
+      ],
+    })
+    const shifts = Array.from({ length: 201 }, (_, i) => i - 100).filter((s) => s !== 0)
+    expect(shifts.filter((s) => !dragWall(offset, BASE_LAYER, 'p', s).ok)).toEqual([])
+    expect(furthestShift(offset, BASE_LAYER, 'p', 0, 100)).toBe(100)
+
+    // A slanted wall between two slanted walls, dragged once and then again.
+    const slanted = makeProject({
+      walls: [
+        makeWall('h1', [0, 0], [4000, 1000], exterior),
+        makeWall('h2', [0, 3000], [4000, 4000], exterior),
+        makeWall('p', [2000, 500], [1500, 3375]),
+      ],
+    })
+    const once = unwrap(dragWall(slanted, BASE_LAYER, 'p', 37))
+    expect(shifts.filter((s) => !dragWall(once, BASE_LAYER, 'p', s).ok)).toEqual([])
+  })
+
   it('drags a straight run of walls together', () => {
     const project = makeProject({
       walls: [
@@ -349,6 +387,16 @@ describe('dragWall', () => {
     // Plan B demolishes p1: its own copy of n1 and its rooms stay.
     expect(moved.variants[1].walls).toEqual(project.variants[1].walls)
     expect(rooms(moved, 1)).toEqual(rooms(project, 1))
+  })
+
+  it("does not drag a plan's own wall that meets a structure wall at a corner", () => {
+    const planned = withPlan(
+      makeProject({ walls: [...box, makeWall('b1', [2000, 0], [2000, 1500])] }),
+      {
+        walls: [makeWall('n1', [2000, 1500], [4000, 1500])],
+      },
+    )
+    expect(wallDrag(planned, variantLayer(PLAN_ID), 'n1')).toBe(null)
   })
 
   it("does not drag a structure wall when a plan's own wall on it cannot stretch", () => {

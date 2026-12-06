@@ -5,6 +5,7 @@ import {
   distance,
   dot,
   leftNormal,
+  normalize,
   pointsEqual,
   roundPoint,
   scale,
@@ -53,6 +54,8 @@ interface Node {
   partners: { wall: Wall; end: End }[]
   /** Walls outside the run whose middle this end rests on. */
   hosts: Wall[]
+  /** The line it slides along (a host's or partner's), or null when it moves freely. */
+  line: Segment | null
   /** How far past this end a room corner on the run's face still counts: half the thickest partner. */
   reach: number
 }
@@ -61,6 +64,8 @@ interface Node {
 interface Dependent {
   wall: Wall
   end: End
+  /** The run wall whose middle it rests on. */
+  on: Wall
   velocity: Point
 }
 
@@ -117,7 +122,8 @@ function nodesOf(run: readonly Wall[], walls: readonly Wall[], normal: Point): N
         velocity = v
       }
       const reach = Math.max(0, ...partners.map((p) => p.wall.thickness / 2))
-      nodes.push({ at, velocity, partners, hosts, reach })
+      const line = hosts[0] ?? partners[0]?.wall ?? null
+      nodes.push({ at, velocity, partners, hosts, line, reach })
     }
   }
   return nodes
@@ -134,13 +140,20 @@ function dependentsOf(
     if (run.includes(wall)) continue
     for (const end of ENDS) {
       const at = wall[end]
-      if (nodes.some((n) => near(n.at, at)) || !run.some((w) => onMiddle(at, w))) continue
+      const on = nodes.some((n) => near(n.at, at)) ? undefined : run.find((w) => onMiddle(at, w))
+      if (!on) continue
       const velocity = slideVelocity(normal, wallDirection(wall))
       if (!velocity) return null
-      dependents.push({ wall, end, velocity })
+      dependents.push({ wall, end, on, velocity })
     }
   }
   return dependents
+}
+
+/** The wall's unit left normal: the direction a positive shift moves it. */
+function normalOf(wall: Wall): Point {
+  const n = leftNormal(wallDirection(wall))
+  return { x: n.x + 0, y: n.y + 0 }
 }
 
 function layoutOf(
@@ -150,8 +163,7 @@ function layoutOf(
 ): Layout | null {
   const run = findRun(wall, walls, movable)
   if (!run) return null
-  const n = leftNormal(wallDirection(wall))
-  const normal = { x: n.x + 0, y: n.y + 0 }
+  const normal = normalOf(wall)
   const nodes = nodesOf(run, walls, normal)
   if (!nodes || nodes.some((node) => node.partners.some((p) => !movable(p.wall)))) return null
   const dependents = dependentsOf(run, walls, nodes, normal)
@@ -159,8 +171,34 @@ function layoutOf(
   return { normal, run, nodes, dependents }
 }
 
-const moveBy = (p: Point, velocity: Point, shift: number): Point =>
-  roundPoint(add(p, scale(velocity, shift)))
+/** The distance from p to the infinite line through the segment. */
+const offLine = (p: Point, line: Segment): number =>
+  distance(p, projectOnLine(p, line.a, line.b).point)
+
+/**
+ * A whole-millimetre point on (or within half a millimetre of) the line, near p: p projected onto
+ * the line, then rounded to whichever neighbouring whole-millimetre point lies nearest the line.
+ * Rounding each coordinate on its own could leave a point sliding along a slanted wall off it.
+ */
+function roundOnto(p: Point, line: Segment): Point {
+  const q = projectOnLine(p, line.a, line.b).point
+  const rounded = roundPoint(q)
+  if (offLine(rounded, line) <= 0.5) return rounded
+  const candidates = [Math.floor, Math.ceil].flatMap((fx) =>
+    [Math.floor, Math.ceil].map((fy) => ({ x: fx(q.x) + 0, y: fy(q.y) + 0 })),
+  )
+  return candidates.reduce((best, c) => (offLine(c, line) < offLine(best, line) ? c : best))
+}
+
+/** Where a node goes: along its line (kept on it), or freely along the normal. */
+const nodeTarget = (node: Node, shift: number): Point => {
+  const ideal = add(node.at, scale(node.velocity, shift))
+  return node.line ? roundOnto(ideal, node.line) : roundPoint(ideal)
+}
+
+/** Where a dependent's end goes: along its own line, kept on the moved run wall `on`. */
+const dependentTarget = (at: Point, velocity: Point, on: Segment, shift: number): Point =>
+  roundOnto(add(at, scale(velocity, shift)), on)
 
 /** Moved walls by id. */
 type Changes = Map<string, Wall>
@@ -185,7 +223,7 @@ function moveLayout(
 ): Changes {
   const changes: Changes = new Map()
   for (const node of layout.nodes) {
-    const to = moveBy(node.at, node.velocity, shift)
+    const to = nodeTarget(node, shift)
     for (const wall of layout.run) {
       for (const end of ENDS) if (near(wall[end], node.at)) setEnd(changes, wall, end, to)
     }
@@ -198,7 +236,8 @@ function moveLayout(
     }
   }
   for (const d of layout.dependents) {
-    setEnd(changes, d.wall, d.end, moveBy(d.wall[d.end], d.velocity, shift))
+    const on = changes.get(d.on.id) ?? d.on
+    setEnd(changes, d.wall, d.end, dependentTarget(d.wall[d.end], d.velocity, on, shift))
   }
   return changes
 }
@@ -322,8 +361,9 @@ const standingIn = (project: Project, variant: Variant): Wall[] => [
 ]
 
 /**
- * In a plan, while structure walls are dragged in the Structure tab: the plan's own walls
- * attached to the moved run stretch with it. Null when one cannot.
+ * In a plan, after structure walls moved in the Structure tab: the plan's own walls attached to
+ * the run (where it stands in this plan) stretch with it. Null when one cannot, or when the moved
+ * structure breaks one of the plan's corners or T's.
  */
 function followInPlan(
   layout: Layout,
@@ -338,25 +378,19 @@ function followInPlan(
     for (const end of ENDS) {
       const at = wall[end]
       const node = layout.nodes.find((n) => near(n.at, at))
+      const on = node ? undefined : run.find((w) => onMiddle(at, w))
       if (node && run.some((w) => near(w.a, at) || near(w.b, at))) {
-        if (!inner(wall)) return null
-        setEnd(changes, wall, end, moveBy(node.at, node.velocity, shift))
-      } else if (!node && run.some((w) => onMiddle(at, w))) {
+        // It keeps its line, so the corner must travel along that line.
+        if (!inner(wall) || !sameLine(wallDirection(wall), normalize(node.velocity))) return null
+        setEnd(changes, wall, end, nodeTarget(node, shift))
+      } else if (on) {
         const velocity = slideVelocity(layout.normal, wallDirection(wall))
         if (!velocity || !inner(wall)) return null
-        setEnd(changes, wall, end, moveBy(at, velocity, shift))
+        setEnd(changes, wall, end, dependentTarget(at, velocity, base.get(on.id) ?? on, shift))
       }
     }
   }
-  // A stretched wall keeps its line: its moved end must lie where its line meets the moved run.
-  for (const [id, moved] of changes) {
-    const wall = own.find((w) => w.id === id)
-    if (wall && Math.abs(cross(wallDirection(wall), wallDirection(moved))) >= SAME_LINE) {
-      return null
-    }
-  }
-  const all: Changes = new Map([...base, ...changes])
-  return wallsHold(standing, all) ? changes : null
+  return wallsHold(standing, new Map([...base, ...changes])) ? changes : null
 }
 
 /**
@@ -401,10 +435,11 @@ export function dragWall(
     ...project,
     base: { walls: project.base.walls.map((w) => changes.get(w.id) ?? w), openings: baseOpenings },
   }
+  // Every plan, also where the run is demolished: stretched structure walls can carry its openings
+  // and its own walls. Rooms follow only the run walls that stand in the plan.
   for (const variant of project.variants) {
     const standing = standingIn(project, variant)
     const run = layout.run.filter((w) => standing.includes(w))
-    if (run.length === 0) continue
     const own = followInPlan(layout, standing, variant.walls, changes, s)
     if (!own) return fail('wallBlocked')
     const all: Changes = new Map([...changes, ...own])
@@ -435,8 +470,7 @@ export function wallDrag(
   if (!dragWall(project, layer, wallId, 1).ok && !dragWall(project, layer, wallId, -1).ok) {
     return null
   }
-  const n = leftNormal(wallDirection(wall))
-  return { normal: { x: n.x + 0, y: n.y + 0 } }
+  return { normal: normalOf(wall) }
 }
 
 /**
@@ -451,9 +485,10 @@ export function furthestShift(
   to: number,
 ): number {
   const works = (s: number): boolean => dragWall(project, layer, wallId, s).ok
-  if (works(to)) return to
+  const target = Math.round(to)
+  if (works(target)) return target
   let good = from
-  let bad = to
+  let bad = target
   while (Math.abs(bad - good) > 1) {
     const mid = Math.round((good + bad) / 2)
     if (works(mid)) good = mid
