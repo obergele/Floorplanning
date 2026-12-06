@@ -352,3 +352,78 @@ h3 {
   background: var(--panel);
   border-radius: 12px;
 }
+
+/* Plan panels */
+.unit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.unit-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  text-align: left;
+}
+.unit-row[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.unit-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.unit-area,
+.area-summary dd {
+  font-variant-numeric: tabular-nums;
+}
+.unit-rooms {
+  grid-column: 2 / -1;
+  font-size: 12px;
+}
+.swatch {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.swatch-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.swatch-picker legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+.swatch-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+}
+.area-summary {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+}
+.area-summary div {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.area-summary dt {
+  color: var(--muted);
+}
+.area-summary dd {
+  margin: 0;
+  font-weight: 600;
+}
