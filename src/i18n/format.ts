@@ -35,3 +35,11 @@ export function formatArea(mm2: number, language: Language): string {
   }
   return `${format.format(mm2 / 1_000_000)} m²`
 }
+
+/** A length in metres with at most one decimal, for scale bars: "5 m", "0,5 m". */
+export const formatMetres = (mm: number, language: Language): string =>
+  `${formatNumber(mm / 1000, language, 1)} m`
+
+/** A date without the time, for the title block of an exported plan. */
+export const formatDay = (iso: string, language: Language): string =>
+  new Intl.DateTimeFormat(LOCALES[language], { dateStyle: 'long' }).format(new Date(iso))
