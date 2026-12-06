@@ -1,6 +1,7 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { makeOpening, makeProject, makeWall } from '../model/testing'
+import { BASE_LAYER, variantLayer } from '../model/layers'
+import { makeOpening, makeProject, makeRoom, makeWall, PLAN_ID, withPlan } from '../model/testing'
 import { PlanCanvas, type PlanCanvasProps } from './PlanCanvas'
 
 const project = makeProject({
@@ -8,9 +9,22 @@ const project = makeProject({
   openings: [makeOpening('o1', 'w1', { offset: 1000 })],
 })
 
+const planLayer = variantLayer(PLAN_ID)
+
+/** 4000 × 3000 mm: 12.0 m². */
+const square: [number, number][] = [
+  [0, 0],
+  [4000, 0],
+  [4000, 3000],
+  [0, 3000],
+]
+
+const ids = (elements: HTMLElement[]) => elements.map((e) => e.getAttribute('data-id'))
+
 function renderCanvas(overrides: Partial<PlanCanvasProps> = {}) {
   const props: PlanCanvasProps = {
     project,
+    layer: BASE_LAYER,
     imageUrl: null,
     viewport: { zoom: 0.1, panX: 50, panY: 20 },
     selection: ['w2'],
@@ -31,7 +45,11 @@ describe('PlanCanvas', () => {
     const walls = screen.getAllByTestId('wall')
     expect(walls).toHaveLength(2)
     expect(walls[1]).toHaveClass('is-selected')
+    expect(walls[0]).not.toHaveClass('wall--new')
     expect(screen.getAllByTestId('opening')).toHaveLength(1)
+    expect(screen.queryAllByTestId('demolished-wall')).toHaveLength(0)
+    expect(screen.queryAllByTestId('room')).toHaveLength(0)
+    expect(screen.queryAllByTestId('unit-label')).toHaveLength(0)
   })
 
   it('reports pointer positions in plan coordinates', () => {
@@ -82,5 +100,81 @@ describe('PlanCanvas', () => {
       ],
     })
     expect(screen.getByText('12,450 mm')).toBeInTheDocument()
+  })
+
+  it('draws a room outline being drawn', () => {
+    const { container } = renderCanvas({
+      overlay: [
+        {
+          kind: 'previewRoom',
+          points: [
+            { x: 0, y: 0 },
+            { x: 1000, y: 0 },
+            { x: 1000, y: 1000 },
+          ],
+        },
+      ],
+    })
+    expect(container.querySelector('.overlay-room')).toHaveAttribute(
+      'points',
+      '0,0 1000,0 1000,1000',
+    )
+  })
+
+  it('draws a plan: new and demolished walls, rooms, apartments, and entrances', () => {
+    renderCanvas({
+      layer: planLayer,
+      selection: ['r1'],
+      project: withPlan(project, {
+        demolishedBaseWallIds: ['w2'],
+        walls: [makeWall('n1', [0, 3000], [4000, 3000])],
+        rooms: [makeRoom('r1', square, { name: 'Living room', unitId: 'u1' })],
+        units: [{ id: 'u1', name: 'Apartment A', color: '#db2777', entranceOpeningId: 'o1' }],
+      }),
+    })
+
+    const walls = screen.getAllByTestId('wall')
+    expect(ids(walls)).toEqual(['w1', 'n1'])
+    expect(walls[0]).not.toHaveClass('wall--new')
+    expect(walls[1]).toHaveClass('wall--new')
+    const demolished = screen.getAllByTestId('demolished-wall')
+    expect(ids(demolished)).toEqual(['w2'])
+    expect(demolished[0]).toHaveClass('wall--demolished')
+
+    const room = screen.getByTestId('room')
+    expect(room).toHaveClass('is-selected')
+    expect(room).toHaveAttribute('fill', '#db2777')
+    expect(room).toHaveAttribute('fill-opacity', '0.25')
+    const roomLabel = screen.getByTestId('room-label')
+    expect(roomLabel).toHaveTextContent('Living room')
+    expect(roomLabel).toHaveTextContent('12.0 m²')
+
+    const unitLabel = screen.getByTestId('unit-label')
+    expect(unitLabel).toHaveTextContent('Apartment A')
+    expect(unitLabel).toHaveTextContent('12.0 m²')
+    expect(unitLabel).not.toHaveAttribute('fill')
+    expect(within(unitLabel).getByTestId('unit-label-marker')).toHaveAttribute('fill', '#db2777')
+
+    const entrance = screen.getByTestId('opening')
+    expect(entrance).toHaveClass('is-entrance')
+    expect(entrance).toHaveAttribute('stroke', '#db2777')
+  })
+
+  it('draws demolished openings, and rooms outside any apartment in grey', () => {
+    renderCanvas({
+      layer: planLayer,
+      project: withPlan(project, {
+        demolishedBaseOpeningIds: ['o1'],
+        rooms: [makeRoom('r1', square, { name: 'Hall' })],
+      }),
+    })
+    expect(screen.queryAllByTestId('opening')).toHaveLength(0)
+    const demolished = screen.getAllByTestId('demolished-opening')
+    expect(ids(demolished)).toEqual(['o1'])
+    expect(demolished[0]).toHaveClass('opening--demolished')
+    expect(screen.getByTestId('room')).toHaveAttribute('fill', '#94a3b8')
+    expect(screen.getByTestId('room')).not.toHaveClass('is-selected')
+    expect(screen.getByTestId('room-label')).toHaveTextContent('Hall')
+    expect(screen.queryAllByTestId('unit-label')).toHaveLength(0)
   })
 })

@@ -1,6 +1,7 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import type { Point, Project } from '../model/types'
+import { findVariant, resolvePlan, type LayerRef } from '../model/layers'
+import type { Point, Project, Unit } from '../model/types'
 import type { Viewport } from '../store/types'
 import { BackdropLayer } from './BackdropLayer'
 import './canvas.css'
@@ -8,6 +9,8 @@ import { isTypingTarget } from './dom'
 import { OpeningLayer } from './OpeningLayer'
 import type { OverlayShape } from './overlay'
 import { OverlayLayer } from './OverlayLayer'
+import { RoomLayer } from './RoomLayer'
+import { UnitLabelLayer } from './UnitLabelLayer'
 import { screenToModel, zoomAt, type Size } from './viewport'
 import { WallLayer } from './WallLayer'
 
@@ -20,6 +23,8 @@ export interface CanvasPointer {
 
 export interface PlanCanvasProps {
   project: Project
+  /** The tab shown: the structure, or one plan resolved from it. */
+  layer: LayerRef
   imageUrl: string | null
   viewport: Viewport
   selection: readonly string[]
@@ -35,6 +40,17 @@ interface PanDrag {
   startX: number
   startY: number
   viewport: Viewport
+}
+
+const NO_IDS: ReadonlySet<string> = new Set()
+
+/** Opening id → colour of the apartment whose entrance it is. */
+function entranceColors(units: readonly Unit[]): Map<string, string> {
+  const colors = new Map<string, string>()
+  for (const unit of units) {
+    if (unit.entranceOpeningId) colors.set(unit.entranceOpeningId, unit.color)
+  }
+  return colors
 }
 
 export function PlanCanvas(props: PlanCanvasProps) {
@@ -139,6 +155,9 @@ export function PlanCanvas(props: PlanCanvasProps) {
 
   const { zoom, panX, panY } = props.viewport
   const selected = new Set(props.selection)
+  const plan = resolvePlan(props.project, props.layer)
+  const variant =
+    props.layer.kind === 'variant' ? findVariant(props.project, props.layer.variantId) : undefined
   return (
     <svg
       ref={svgRef}
@@ -153,12 +172,21 @@ export function PlanCanvas(props: PlanCanvasProps) {
     >
       <g transform={`translate(${panX} ${panY}) scale(${zoom})`}>
         <BackdropLayer backdrop={props.project.backdrop} imageUrl={props.imageUrl} />
-        <WallLayer walls={props.project.base.walls} selected={selected} />
-        <OpeningLayer
-          walls={props.project.base.walls}
-          openings={props.project.base.openings}
+        <RoomLayer rooms={plan.rooms} units={plan.units} selected={selected} zoom={zoom} />
+        <WallLayer
+          walls={plan.walls}
+          demolished={plan.demolishedWalls}
+          newIds={variant ? plan.ownWallIds : NO_IDS}
           selected={selected}
         />
+        <OpeningLayer
+          walls={[...plan.walls, ...plan.demolishedWalls]}
+          openings={plan.openings}
+          demolished={plan.demolishedOpenings}
+          selected={selected}
+          entrances={entranceColors(plan.units)}
+        />
+        <UnitLabelLayer variant={variant} zoom={zoom} />
         <OverlayLayer shapes={props.overlay} zoom={zoom} />
       </g>
     </svg>

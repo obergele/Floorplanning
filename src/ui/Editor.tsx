@@ -24,6 +24,7 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
   const toolId = useEditor((s) => s.tool)
   const viewport = useEditor((s) => s.viewport)
   const selection = useEditor((s) => s.selection)
+  const layer = useEditor((s) => s.layer)
   const dialog = useEditor((s) => s.dialog)
   const image = useEditor((s) => {
     const imageId = s.history?.present.backdrop?.imageId
@@ -109,6 +110,7 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
         <div className="canvas-area">
           <PlanCanvas
             project={project}
+            layer={layer}
             imageUrl={imageUrl}
             viewport={viewport}
             selection={selection}

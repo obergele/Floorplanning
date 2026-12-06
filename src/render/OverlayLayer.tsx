@@ -85,6 +85,12 @@ export function OverlayLayer({ shapes, zoom }: { shapes: readonly OverlayShape[]
                 />
               </g>
             )
+          case 'previewRoom':
+            return shape.points.length >= 3 ? (
+              <polygon key={i} className="overlay-room" points={toPointsAttr(shape.points)} />
+            ) : (
+              <polyline key={i} className="overlay-room" points={toPointsAttr(shape.points)} />
+            )
           case 'dimension': {
             const mid = lerp(shape.from, shape.to, 0.5)
             return (
