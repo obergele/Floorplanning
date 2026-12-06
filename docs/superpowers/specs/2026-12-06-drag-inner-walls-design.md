@@ -170,8 +170,8 @@ Unit tests for the model use worked examples (millimetres, centre lines, 100 mm 
 - Structure-tab drags stretch plans' own walls and move their rooms;
 - limits: shortest length, openings, attached walls, rooms; `furthestShift` waits at them.
 
-Select tool tests cover starting, previewing, clamping, and committing a drag. One e2e test drags a
-rectangle side and checks that the rooms' areas change.
+Select tool tests cover starting, previewing, waiting at a limit, and committing a drag. One e2e
+test drags a structure partition and checks that a plan's room areas change.
 
 ## 4. Out of scope
 
