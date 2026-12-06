@@ -22,16 +22,24 @@ interface SetupOptions {
   open?: string
   compare?: boolean
   fail?: boolean
+  demolishedVisible?: boolean
 }
 
 /** The dialog over a project with a second plan "Plan B", exporting through fakes. */
-function setup({ project = house(), open, compare = false, fail = false }: SetupOptions = {}) {
+function setup({
+  project = house(),
+  open,
+  compare = false,
+  fail = false,
+  demolishedVisible = true,
+}: SetupOptions = {}) {
   resetEditor()
   const editor = useEditor.getState()
   editor.openProject(project, {})
   editor.apply((p) => addVariant(p, { id: 'plan-b', name: 'Plan B' }, sequentialIds('c')))
   if (open) editor.setLayer(variantLayer(open))
   if (compare) editor.setCompare({ left: PLAN_ID, right: 'plan-b' })
+  if (!demolishedVisible) editor.setDemolishedVisible(false)
   editor.setDialog({ kind: 'export' })
   const blob = new Blob(['%PDF'], { type: 'application/pdf' })
   const exporter = vi.fn(async (_request: ExportRequest): Promise<ExportResult> => {
@@ -60,6 +68,7 @@ describe('ExportDialog', () => {
       variantIds: [PLAN_ID],
       format: { kind: 'pdf', paper: 'a4', orientation: 'landscape', scale: 'fit' },
       includeScan: false,
+      includeDemolished: true,
       language: 'en',
     })
     expect(useEditor.getState().dialog).toBe(null)
@@ -146,5 +155,16 @@ describe('ExportDialog', () => {
     setup()
     await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(useEditor.getState().dialog).toBe(null)
+  })
+
+  it('starts from the screen setting for demolished walls, and can change it for one export', async () => {
+    const { exporter, dialog } = setup({ demolishedVisible: false })
+    const toggle = within(dialog).getByLabelText('Show demolished walls')
+    expect(toggle).not.toBeChecked()
+    await userEvent.click(toggle)
+    await userEvent.click(downloadButton())
+    await waitFor(() => expect(exporter).toHaveBeenCalled())
+    expect(exporter.mock.calls[0][0].includeDemolished).toBe(true)
+    expect(useEditor.getState().demolishedVisible).toBe(false)
   })
 })

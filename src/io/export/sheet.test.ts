@@ -64,6 +64,7 @@ const request = (overrides: Partial<SheetRequest> = {}): SheetRequest => ({
   variantIds: [PLAN_ID],
   target: { kind: 'pdf', paper: 'a4', orientation: 'landscape', scale: 'fit' },
   includeScan: false,
+  includeDemolished: true,
   scanHref: null,
   language: 'en',
   t,
@@ -300,5 +301,24 @@ describe('layoutSheet for a PNG', () => {
     const [title] = ofKind(sheet.svg, 'title-block')
     expect(textOf(title)).not.toContain('Scale')
     expect(ofKind(title, 'scale-bar')).toHaveLength(1)
+  })
+
+  it('draws demolition only when asked to', () => {
+    const project = withPlan(
+      makeProject({
+        walls: [
+          makeWall('w1', [0, 0], [4000, 0], { thickness: 200 }),
+          makeWall('w2', [4000, 0], [4000, 3000], { thickness: 200 }),
+        ],
+      }),
+      { demolishedBaseWallIds: ['w2'] },
+    )
+    const kinds = (includeDemolished: boolean) => {
+      const sheet = layoutSheet(project, request({ includeDemolished }))
+      if (!sheet.ok) throw new Error(sheet.reason)
+      return findAll(sheet.svg, (n) => n.attrs['data-kind'] === 'demolished-wall').length
+    }
+    expect(kinds(true)).toBe(1)
+    expect(kinds(false)).toBe(0)
   })
 })

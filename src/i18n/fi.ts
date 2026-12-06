@@ -246,6 +246,7 @@ export const fi: Messages = {
     scale: 'Mittakaava',
     fit: 'Sovita sivulle',
     includeScan: 'Näytä skannaus taustalla',
+    includeDemolished: 'Näytä puretut seinät',
     empty: 'Vietävää ei vielä ole. Piirrä ensin seiniä tai huoneita.',
     doesNotFit:
       'Suunnitelma ei mahdu sivulle tässä mittakaavassa. Valitse suurempi paperi, käännä sivu tai sovita sivulle.',

@@ -19,7 +19,7 @@ describe('exportBounds', () => {
       { demolishedBaseWallIds: ['w2'], furniture: [makeFurniture('f1', [2000, 5000])] },
     )
     // w1 reaches 50 mm past its joint with w2; the bed covers y 4000–6000.
-    expect(exportBounds(project, [PLAN_ID], false)).toEqual({
+    expect(exportBounds(project, [PLAN_ID], false, true)).toEqual({
       minX: 0,
       minY: -50,
       maxX: 4050,
@@ -45,7 +45,7 @@ describe('exportBounds', () => {
       { demolishedBaseOpeningIds: ['d2'] },
     )
     // Both doors swing out of the box, 900 mm past the centre lines of the top and bottom walls.
-    expect(exportBounds(project, [PLAN_ID], false)).toEqual({
+    expect(exportBounds(project, [PLAN_ID], false, true)).toEqual({
       minX: -150,
       minY: -900,
       maxX: 9150,
@@ -60,9 +60,9 @@ describe('exportBounds', () => {
       heightPx: 1000,
       source: { kind: 'image' },
     })
-    expect(exportBounds(scanned, [PLAN_ID], false)?.maxX).toBe(4000)
+    expect(exportBounds(scanned, [PLAN_ID], false, true)?.maxX).toBe(4000)
     // A new scan is shown 20 m wide: 2000 px at 10 mm per pixel.
-    expect(exportBounds(scanned, [PLAN_ID], true)).toEqual({
+    expect(exportBounds(scanned, [PLAN_ID], true, true)).toEqual({
       minX: 0,
       minY: -50,
       maxX: 20000,
@@ -71,6 +71,18 @@ describe('exportBounds', () => {
   })
 
   it('is null when there is nothing to draw', () => {
-    expect(exportBounds(makeProject(), [PLAN_ID], false)).toBe(null)
+    expect(exportBounds(makeProject(), [PLAN_ID], false, true)).toBe(null)
+  })
+
+  it('leaves demolished walls and openings out of the bounds when asked to', () => {
+    const structure = makeProject({
+      walls: [
+        makeWall('w1', [0, 0], [4000, 0], { thickness: 200 }),
+        makeWall('w2', [4000, 0], [9000, 0], { thickness: 200 }),
+      ],
+    })
+    const project = withPlan(structure, { demolishedBaseWallIds: ['w2'] })
+    expect(exportBounds(project, [PLAN_ID], false, true)?.maxX).toBe(9000)
+    expect(exportBounds(project, [PLAN_ID], false, false)?.maxX).toBe(4000)
   })
 })

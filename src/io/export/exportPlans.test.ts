@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import i18n from '../../i18n'
 import { setBackdrop } from '../../model/backdrop'
 import { sequentialIds } from '../../model/ids'
-import { makeProject, makeWall, PLAN_ID, unwrap } from '../../model/testing'
+import { makeProject, makeWall, PLAN_ID, unwrap, withPlan } from '../../model/testing'
 import type { Project } from '../../model/types'
 import { addVariant } from '../../model/variants'
 import {
@@ -34,6 +34,7 @@ const request = (overrides: Partial<ExportRequest> = {}): ExportRequest => ({
   variantIds: [PLAN_ID],
   format: { kind: 'pdf', paper: 'a4', orientation: 'landscape', scale: 'fit' },
   includeScan: false,
+  includeDemolished: true,
   language: 'en',
   t: (key, params) => tEn(key, params ?? {}),
   now: '2026-12-06T12:00:00.000Z',
@@ -131,5 +132,23 @@ describe('exportPlans', () => {
     expect(await exportPlans(long, r)).toEqual({ ok: false, reason: 'doesNotFit' })
     expect(r.pdf).not.toHaveBeenCalled()
     expect(r.png).not.toHaveBeenCalled()
+  })
+
+  it('passes the demolition choice on to the drawing', async () => {
+    const r = renderers()
+    const project = withPlan(
+      {
+        ...house(),
+        base: {
+          ...house().base,
+          walls: [...house().base.walls, makeWall('w9', [0, 500], [3000, 500])],
+        },
+      },
+      { demolishedBaseWallIds: ['w9'] },
+    )
+    await exportPlans(request({ project, includeDemolished: false }), r)
+    expect(r.pdf.mock.calls[0][0]).not.toContain('demolished-wall')
+    await exportPlans(request({ project, includeDemolished: true }), r)
+    expect(r.pdf.mock.calls[1][0]).toContain('demolished-wall')
   })
 })

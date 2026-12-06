@@ -49,6 +49,10 @@ export function ExportDialog({
   const [orientation, setOrientation] = useState<Orientation>('landscape')
   const [scale, setScale] = useState<ScaleChoice>('fit')
   const [includeScan, setIncludeScan] = useState(false)
+  // Starts as the screen shows it (decision 19); changing it here changes only this export.
+  const [includeDemolished, setIncludeDemolished] = useState(
+    () => useEditor.getState().demolishedVisible,
+  )
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   // Read once: only the layout check uses it, and it must not change between renders.
@@ -66,6 +70,7 @@ export function ExportDialog({
     variantIds,
     target,
     includeScan: scanIncluded,
+    includeDemolished,
     scanHref: null,
     language,
     t: translate,
@@ -86,6 +91,7 @@ export function ExportDialog({
         variantIds,
         format: exportFormat,
         includeScan: scanIncluded,
+        includeDemolished,
         language,
         t: translate,
         now: new Date().toISOString(),
@@ -218,6 +224,14 @@ export function ExportDialog({
             onChange={(e) => setIncludeScan(e.target.checked)}
           />
           {t('export.includeScan')}
+        </label>
+        <label className="field--inline">
+          <input
+            type="checkbox"
+            checked={includeDemolished}
+            onChange={(e) => setIncludeDemolished(e.target.checked)}
+          />
+          {t('export.includeDemolished')}
         </label>
         {!check.ok && (
           <p className="error-text" role="alert">

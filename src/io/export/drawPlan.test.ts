@@ -60,7 +60,13 @@ function planned() {
 }
 
 const draw = (options: Partial<DrawPlanOptions> = {}, project = planned()) =>
-  drawPlan(project, PLAN_ID, { unitsPerMm: 100, language: 'en', scanHref: null, ...options })
+  drawPlan(project, PLAN_ID, {
+    unitsPerMm: 100,
+    language: 'en',
+    scanHref: null,
+    includeDemolished: true,
+    ...options,
+  })
 
 const ofKind = (root: SvgNode, kind: string) => findAll(root, (n) => n.attrs['data-kind'] === kind)
 const idsOf = (nodes: SvgNode[]) => nodes.map((n) => n.attrs['data-id'])
@@ -161,5 +167,13 @@ describe('drawPlan', () => {
     expect(texts.length).toBeGreaterThan(0)
     expect(texts.every((n) => n.attrs['font-family'] === FONT_FAMILY)).toBe(true)
     expect(renderSvg(root)).not.toMatch(/ (style|class)=/)
+  })
+
+  it('can leave out demolished walls and openings, keeping everything that stands', () => {
+    const root = draw({ includeDemolished: false })
+    expect(ofKind(root, 'demolished-wall')).toHaveLength(0)
+    expect(ofKind(root, 'demolished-opening')).toHaveLength(0)
+    expect(idsOf(ofKind(root, 'wall'))).toEqual(['w1', 'w3', 'n1'])
+    expect(idsOf(ofKind(root, 'opening'))).toEqual(['d1', 'win1'])
   })
 })

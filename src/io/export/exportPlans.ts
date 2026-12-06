@@ -26,6 +26,8 @@ export interface ExportRequest {
   variantIds: readonly string[]
   format: ExportFormat
   includeScan: boolean
+  /** False leaves demolished walls and openings out (decision 19). */
+  includeDemolished: boolean
   language: Language
   t: Translate
   /** ISO time of the export, printed as the date. */
@@ -83,6 +85,7 @@ export async function exportPlans(
     variantIds,
     target,
     includeScan: request.includeScan,
+    includeDemolished: request.includeDemolished,
     scanHref,
     language: request.language,
     t: request.t,

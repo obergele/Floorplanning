@@ -22,23 +22,32 @@ function swingCorners(wall: Wall | undefined, opening: Opening): Point[] {
 /**
  * The area exported plans cover: the footprints of their standing and demolished walls, the
  * swings of the doors drawn on them, their rooms and furniture, and the scan if it is included.
+ * Demolished walls and openings count only when `includeDemolished` is true.
  * Null when there is nothing to draw.
  */
 export function exportBounds(
   project: Project,
   variantIds: readonly string[],
   includeScan: boolean,
+  includeDemolished: boolean,
 ): Rect | null {
   const points: Point[] = []
   for (const variantId of variantIds) {
     const plan = resolvePlan(project, variantLayer(variantId))
     const walls = [...plan.walls, ...plan.demolishedWalls]
-    for (const wall of walls) points.push(...wallPolygon(wall, walls))
+    // As drawPlan draws them: standing walls join only standing walls, demolished ones any wall.
+    for (const wall of plan.walls) points.push(...wallPolygon(wall, plan.walls))
+    if (includeDemolished) {
+      for (const wall of plan.demolishedWalls) points.push(...wallPolygon(wall, walls))
+    }
     // The openings drawPlan draws: standing ones on standing walls, demolished ones on any wall.
     const standing = new Map(plan.walls.map((w) => [w.id, w]))
     const anyWall = new Map(walls.map((w) => [w.id, w]))
     for (const o of plan.openings) points.push(...swingCorners(standing.get(o.wallId), o))
-    for (const o of plan.demolishedOpenings) points.push(...swingCorners(anyWall.get(o.wallId), o))
+    if (includeDemolished) {
+      for (const o of plan.demolishedOpenings)
+        points.push(...swingCorners(anyWall.get(o.wallId), o))
+    }
     for (const room of plan.rooms) points.push(...room.polygon)
     for (const item of plan.furniture) points.push(...boxCorners(furnitureBox(item)))
   }

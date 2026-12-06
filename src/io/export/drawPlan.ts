@@ -44,6 +44,8 @@ export interface DrawPlanOptions {
   language: Language
   /** The scan as a data: URL; null leaves the scan out. */
   scanHref: string | null
+  /** False leaves out demolished walls and openings (decision 19). */
+  includeDemolished: boolean
 }
 
 type Attrs = SvgNode['attrs']
@@ -227,6 +229,7 @@ export function drawPlan(project: Project, variantId: string, options: DrawPlanO
   // Demolished walls keep the joints they had, as on the canvas.
   const before = [...plan.walls, ...plan.demolishedWalls]
   const anyWall = new Map(before.map((w) => [w.id, w]))
+  const demolishedWalls = options.includeDemolished ? plan.demolishedWalls : []
 
   const openings = plan.openings.flatMap((o) => {
     const wall = standing.get(o.wallId)
@@ -235,10 +238,12 @@ export function drawPlan(project: Project, variantId: string, options: DrawPlanO
     const width = (entrance ? LINE.entrance : LINE.opening) * u
     return [openingNode(wall, o, false, entrance ?? OPENING_LINE, width, u)]
   })
-  const demolishedOpenings = plan.demolishedOpenings.flatMap((o) => {
-    const wall = anyWall.get(o.wallId)
-    return wall ? [openingNode(wall, o, true, DEMOLISHED, LINE.demolished * u, u)] : []
-  })
+  const demolishedOpenings = (options.includeDemolished ? plan.demolishedOpenings : []).flatMap(
+    (o) => {
+      const wall = anyWall.get(o.wallId)
+      return wall ? [openingNode(wall, o, true, DEMOLISHED, LINE.demolished * u, u)] : []
+    },
+  )
 
   return el(
     'g',
@@ -257,7 +262,7 @@ export function drawPlan(project: Project, variantId: string, options: DrawPlanO
           fill: plan.ownWallIds.has(wall.id) ? NEW_WALL_FILL : WALL_FILL[wall.kind],
         }),
       ),
-      ...plan.demolishedWalls.map((wall) =>
+      ...demolishedWalls.map((wall) =>
         el('polygon', {
           'data-kind': 'demolished-wall',
           'data-id': wall.id,

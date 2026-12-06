@@ -22,6 +22,7 @@ export interface SheetRequest {
   variantIds: readonly string[]
   target: SheetTarget
   includeScan: boolean
+  includeDemolished: boolean
   /** The scan as a data: URL. Null when only checking the layout; the scan still takes room. */
   scanHref: string | null
   language: Language
@@ -183,7 +184,12 @@ function titleBlock(
  * is 180 mm on its long edge, at a whole denominator too.
  */
 export function layoutSheet(project: Project, request: SheetRequest): SheetResult {
-  const bounds = exportBounds(project, request.variantIds, request.includeScan)
+  const bounds = exportBounds(
+    project,
+    request.variantIds,
+    request.includeScan,
+    request.includeDemolished,
+  )
   if (!bounds || request.variantIds.length === 0) return { ok: false, reason: 'empty' }
   const width = Math.max(bounds.maxX - bounds.minX, 1)
   const height = Math.max(bounds.maxY - bounds.minY, 1)
@@ -234,6 +240,7 @@ export function layoutSheet(project: Project, request: SheetRequest): SheetResul
           unitsPerMm: denominator,
           language: request.language,
           scanHref: request.includeScan ? request.scanHref : null,
+          includeDemolished: request.includeDemolished,
         }),
       ),
       variant ? legend(variant, x, drawingTop + area + SHEET.legendTop, column, request) : null,

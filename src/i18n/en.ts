@@ -240,6 +240,7 @@ export const en = {
     scale: 'Scale',
     fit: 'Fit to page',
     includeScan: 'Include the scan',
+    includeDemolished: 'Show demolished walls',
     empty: 'There is nothing to export yet. Draw walls or rooms first.',
     doesNotFit:
       'The plan does not fit on the page at this scale. Choose a larger paper, turn the page, or fit to page.',
