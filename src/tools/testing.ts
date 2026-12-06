@@ -20,6 +20,8 @@ export interface TestContextOptions {
   layer?: LayerRef
   activeUnitId?: string | null
   armedFurniture?: string | null
+  /** Default: true. */
+  wallsVisible?: boolean
 }
 
 /** An in-memory ToolContext that behaves like the store, for tool tests. */
@@ -50,6 +52,7 @@ export function createTestContext(
     get armedFurniture() {
       return state.armedFurniture
     },
+    wallsVisible: options.wallsVisible ?? true,
     apply(op) {
       const result = op(state.project)
       if (!result.ok) {

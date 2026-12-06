@@ -25,6 +25,8 @@ export interface ToolContext {
   readonly activeUnitId: string | null
   /** The library item the Furniture tool places, or null. */
   readonly armedFurniture: string | null
+  /** Whether the canvas draws walls; while it does not, the Select tool leaves walls alone. */
+  readonly wallsVisible: boolean
   apply(op: (project: Project) => ModelResult): boolean
   preview(op: ((project: Project) => ModelResult) | null): void
   setSelection(ids: string[]): void

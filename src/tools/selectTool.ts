@@ -92,13 +92,14 @@ function toggle(selection: readonly string[], id: string, additive: boolean): st
 /**
  * What the select tool can pick in the active tab. In the Structure tab: every base wall and
  * opening. In a plan: the plan's own walls and standing openings, its rooms, and its furniture;
- * the base is locked there and only the Demolish tool changes it.
+ * the base is locked there and only the Demolish tool changes it. Hidden walls are never picked,
+ * dragged, or slid.
  */
 function selectable(ctx: ToolContext) {
   const plan = resolvePlan(ctx.project, ctx.layer)
   return {
     plan,
-    walls: plan.walls.filter((w) => plan.ownWallIds.has(w.id)),
+    walls: ctx.wallsVisible ? plan.walls.filter((w) => plan.ownWallIds.has(w.id)) : [],
     openings: plan.openings.filter((o) => plan.ownOpeningIds.has(o.id)),
   }
 }

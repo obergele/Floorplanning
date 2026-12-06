@@ -31,6 +31,9 @@ export function createStoreToolContext(): ToolContext {
     get armedFurniture() {
       return store().armedFurniture
     },
+    get wallsVisible() {
+      return store().wallsVisible
+    },
     apply: (op) => store().apply(op),
     preview: (op) => {
       if (!op) {

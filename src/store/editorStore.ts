@@ -47,7 +47,10 @@ export interface EditorState {
   selection: string[]
   viewport: Viewport
   wallKind: WallKind
-  /** Whether the canvas draws walls; off lets the scan show through (a view setting, not saved). */
+  /**
+   * Whether the canvas draws walls; off lets the scan show through (a view setting, not saved).
+   * Hidden walls cannot be selected, so hiding them drops them from the selection.
+   */
   wallsVisible: boolean
   /** Whether plans show demolished walls and openings (a view setting, not saved). */
   demolishedVisible: boolean
@@ -111,6 +114,15 @@ function pruneSelection(selection: string[], project: Project): string[] {
   if (selection.length === 0) return selection
   const ids = elementIds(project)
   const kept = selection.filter((id) => ids.has(id))
+  return kept.length === selection.length ? selection : kept
+}
+
+/** The selection without walls, which cannot be picked while they are hidden. */
+function withoutWalls(selection: string[], project: Project | undefined): string[] {
+  if (!project || selection.length === 0) return selection
+  const walls = [...project.base.walls, ...project.variants.flatMap((v) => v.walls)]
+  const wallIds = new Set(walls.map((w) => w.id))
+  const kept = selection.filter((id) => !wallIds.has(id))
   return kept.length === selection.length ? selection : kept
 }
 
@@ -187,7 +199,11 @@ export const useEditor = create<EditorState & EditorActions>()((set, get) => ({
   setSelection: (selection) => set({ selection }),
   setViewport: (viewport) => set({ viewport }),
   setWallKind: (wallKind) => set({ wallKind }),
-  setWallsVisible: (wallsVisible) => set({ wallsVisible }),
+  setWallsVisible: (wallsVisible) =>
+    set((s) => ({
+      wallsVisible,
+      selection: wallsVisible ? s.selection : withoutWalls(s.selection, s.history?.present),
+    })),
   setDemolishedVisible: (demolishedVisible) => set({ demolishedVisible }),
   showMessage: (message) => set({ message }),
   setDialog: (dialog) => set({ dialog }),

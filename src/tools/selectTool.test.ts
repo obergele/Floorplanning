@@ -12,7 +12,7 @@ import {
 } from '../model/testing'
 import type { Project } from '../model/types'
 import { createSelectTool } from './selectTool'
-import { createTestContext, type TestToolState } from './testing'
+import { createTestContext, type TestContextOptions, type TestToolState } from './testing'
 import type { Tool, ToolContext, ToolPointer } from './types'
 
 const at = (x: number, y: number, mods: Partial<ToolPointer> = {}): ToolPointer => ({
@@ -395,7 +395,7 @@ describe('select tool with furniture', () => {
  * A 4000 × 3000 box of exterior walls divided by partition p1 at x = 2000, with door o1 on p1 at
  * y 1000–1900, and a plan with a room on each side (inner faces at x 1950 and 2050).
  */
-function dividedBox() {
+function dividedBox(options: TestContextOptions = {}) {
   const exterior = { kind: 'exterior' as const }
   const project = withPlan(
     makeProject({
@@ -425,7 +425,10 @@ function dividedBox() {
       ],
     },
   )
-  return { ...createTestContext(project, { layer: BASE_LAYER }), tool: createSelectTool() }
+  return {
+    ...createTestContext(project, { layer: BASE_LAYER, ...options }),
+    tool: createSelectTool(),
+  }
 }
 
 const p1 = (state: TestToolState) => state.project.base.walls.find((w) => w.id === 'p1')
@@ -482,5 +485,33 @@ describe('select tool sliding a dividing wall', () => {
     tool.pointerUp(at(2400, 500, { shiftKey: true }), ctx)
     expect(state.selection).toEqual(['p1'])
     expect(state.project).toBe(before)
+  })
+})
+
+describe('select tool while the walls are hidden', () => {
+  it('neither selects nor slides a hidden wall, but still selects its door', () => {
+    const { ctx, state, tool } = dividedBox({ wallsVisible: false })
+    const before = state.project
+    tool.pointerDown(at(2000, 500), ctx)
+    tool.pointerMove(at(2400, 450), ctx)
+    tool.pointerUp(at(2400, 450), ctx)
+    expect(state.selection).toEqual([])
+    expect(state.project).toBe(before)
+    click(tool, ctx, at(2000, 1450))
+    expect(state.selection).toEqual(['o1'])
+  })
+
+  it('leaves the walls out of a box selection', () => {
+    const { ctx, state, tool } = dividedBox({ wallsVisible: false })
+    drag(tool, ctx, at(-200, -200), at(4200, 3200))
+    expect(state.selection).toEqual(['o1'])
+  })
+
+  it('neither shows nor drags the end handles of a selected hidden wall', () => {
+    const { ctx, state, tool } = dividedBox({ wallsVisible: false })
+    ctx.setSelection(['p1'])
+    expect(tool.overlay(ctx)).toEqual([])
+    drag(tool, ctx, at(2000, 3000), at(2500, 3500))
+    expect(p1(state)).toMatchObject({ a: { x: 2000, y: 0 }, b: { x: 2000, y: 3000 } })
   })
 })

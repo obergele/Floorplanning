@@ -3,7 +3,7 @@ import { sequentialIds } from '../model/ids'
 import { BASE_LAYER, variantLayer } from '../model/layers'
 import { emptyVariant } from '../model/project'
 import { fail, ok } from '../model/result'
-import { makeProject, makeWall, PLAN_ID, unwrap, withPlan } from '../model/testing'
+import { makeOpening, makeProject, makeWall, PLAN_ID, unwrap, withPlan } from '../model/testing'
 import type { Unit } from '../model/types'
 import { addVariant } from '../model/variants'
 import { defaultComparison, resetEditor, selectRenderedProject, useEditor } from './editorStore'
@@ -251,5 +251,22 @@ describe('comparing plans', () => {
     expect(editor().history?.past).toEqual([])
     editor().openProject(project(), {})
     expect(editor().wallsVisible).toBe(true)
+  })
+
+  it('drops walls from the selection when the walls are hidden, keeping the rest', () => {
+    const withDoor = withPlan(
+      makeProject({
+        walls: [makeWall('w1', [0, 0], [1000, 0])],
+        openings: [makeOpening('o1', 'w1', { offset: 0 })],
+      }),
+      { walls: [makeWall('n1', [0, 500], [1000, 500])] },
+    )
+    editor().openProject(withDoor, {})
+    editor().setSelection(['w1', 'o1', 'n1'])
+    editor().setWallsVisible(false)
+    expect(editor().selection).toEqual(['o1'])
+    expect(editor().history?.past).toEqual([])
+    editor().setWallsVisible(true)
+    expect(editor().selection).toEqual(['o1'])
   })
 })
