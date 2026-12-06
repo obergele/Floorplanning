@@ -1,15 +1,42 @@
 import { hitTestWall, nearestPoint, rectContains, rectFromPoints } from '../geometry/hitTest'
+import { boxCorners } from '../geometry/orientedBox'
 import type { SnapGuide } from '../geometry/snap'
-import { distance, lerp, pointsEqual, type Point } from '../geometry/vec'
+import { add, distance, lerp, pointsEqual, sub, type Point } from '../geometry/vec'
+import { MIN_FURNITURE_SIZE } from '../model/defaults'
+import {
+  findFurnitureAt,
+  furnitureBox,
+  moveFurniture,
+  rotateFurniture,
+  updateFurniture,
+} from '../model/furniture'
 import { findStandingWall, layerStructure, resolvePlan } from '../model/layers'
 import { hitTestOpening, moveOpening, openingSegment } from '../model/openings'
+import type { ModelResult } from '../model/result'
 import { findRoomAt, moveRoomCorner } from '../model/rooms'
-import type { Room } from '../model/types'
+import type { FurnitureItem, Project, Room } from '../model/types'
 import { alongWall } from '../model/wallMath'
 import { deleteElements, moveWallEndpoint } from '../model/walls'
 import { guidesToOverlay, type OverlayShape } from '../render/overlay'
-import { snapFor, snapRoomPoint, variantIdOf } from './shared'
+import {
+  BOX_SIDES,
+  resizeToward,
+  rotateHandle,
+  rotationToward,
+  sideHandle,
+  type BoxSide,
+} from './furnitureHandles'
+import { furniturePose, snapFor, snapRoomPoint, variantIdOf } from './shared'
 import { HIT_TOLERANCE_PX, pxToModel, type Tool, type ToolContext } from './types'
+
+/** Screen distance from an item's front edge to its turning handle. */
+const ROTATE_HANDLE_PX = 24
+/** The turning handle turns in steps of this many degrees unless Alt is held. */
+const ROTATE_STEP_DEG = 15
+/** A press on furniture becomes a drag once the pointer has moved this far on screen. */
+const DRAG_START_PX = 3
+
+type Op = (project: Project) => ModelResult
 
 type SelectState =
   | { mode: 'idle' }
@@ -26,6 +53,26 @@ type SelectState =
       guides: SnapGuide[]
       moved: boolean
     }
+  /**
+   * Furniture drags. `item` is the pressed item as it was when pressed; `op` is the change the
+   * drag makes so far, null until the drag starts.
+   */
+  | {
+      mode: 'moveFurniture'
+      variantId: string
+      item: FurnitureItem
+      ids: string[]
+      from: Point
+      op: Op | null
+    }
+  | { mode: 'turnFurniture'; variantId: string; item: FurnitureItem; op: Op | null }
+  | {
+      mode: 'resizeFurniture'
+      variantId: string
+      item: FurnitureItem
+      side: BoxSide
+      op: Op | null
+    }
 
 function toggle(selection: readonly string[], id: string, additive: boolean): string[] {
   if (!additive) return [id]
@@ -34,8 +81,8 @@ function toggle(selection: readonly string[], id: string, additive: boolean): st
 
 /**
  * What the select tool can pick in the active tab. In the Structure tab: every base wall and
- * opening. In a plan: the plan's own walls and standing openings, and its rooms; the base is
- * locked there and only the Demolish tool changes it.
+ * opening. In a plan: the plan's own walls and standing openings, its rooms, and its furniture;
+ * the base is locked there and only the Demolish tool changes it.
  */
 function selectable(ctx: ToolContext) {
   const plan = resolvePlan(ctx.project, ctx.layer)
@@ -54,6 +101,22 @@ function selectedRoom(ctx: ToolContext): Room | null {
   if (ctx.selection.length !== 1) return null
   return resolvePlan(ctx.project, ctx.layer).rooms.find((r) => r.id === ctx.selection[0]) ?? null
 }
+
+/** The item that gets handles: only when it is the whole selection. */
+function selectedFurniture(ctx: ToolContext): FurnitureItem | null {
+  if (ctx.selection.length !== 1) return null
+  return (
+    resolvePlan(ctx.project, ctx.layer).furniture.find((f) => f.id === ctx.selection[0]) ?? null
+  )
+}
+
+const selectedFurnitureIds = (ctx: ToolContext): string[] =>
+  resolvePlan(ctx.project, ctx.layer)
+    .furniture.filter((f) => ctx.selection.includes(f.id))
+    .map((f) => f.id)
+
+const rotateHandleAt = (item: FurnitureItem, zoom: number): Point =>
+  rotateHandle(furnitureBox(item), ROTATE_HANDLE_PX / zoom)
 
 export function createSelectTool(): Tool {
   let state: SelectState = { mode: 'idle' }
@@ -85,6 +148,19 @@ export function createSelectTool(): Tool {
         }
         return
       }
+      const handled = selectedFurniture(ctx)
+      if (handled && variantId) {
+        const box = furnitureBox(handled)
+        if (distance(e.point, rotateHandleAt(handled, ctx.zoom)) <= tolerance * 1.5) {
+          state = { mode: 'turnFurniture', variantId, item: handled, op: null }
+          return
+        }
+        const side = BOX_SIDES.find((s) => distance(e.point, sideHandle(box, s)) <= tolerance * 1.5)
+        if (side) {
+          state = { mode: 'resizeFurniture', variantId, item: handled, side, op: null }
+          return
+        }
+      }
       const hitOpening = hitTestOpening(ctx.project, e.point, tolerance, ctx.layer)
       const opening = hitOpening && plan.ownOpeningIds.has(hitOpening.id) ? hitOpening : null
       const hit = opening ?? hitTestWall(e.point, walls, tolerance)
@@ -93,6 +169,21 @@ export function createSelectTool(): Tool {
         state = opening
           ? { mode: 'opening', id: opening.id, along: 0, moved: false }
           : { mode: 'idle' }
+        return
+      }
+      const pressed = variantId ? findFurnitureAt(plan.furniture, e.point) : null
+      if (pressed && variantId) {
+        if (e.shiftKey) {
+          ctx.setSelection(toggle(ctx.selection, pressed.id, true))
+          state = { mode: 'idle' }
+          return
+        }
+        const keep = ctx.selection.includes(pressed.id)
+        const ids = keep
+          ? plan.furniture.filter((f) => ctx.selection.includes(f.id)).map((f) => f.id)
+          : [pressed.id]
+        if (!keep) ctx.setSelection([pressed.id])
+        state = { mode: 'moveFurniture', variantId, item: pressed, ids, from: e.point, op: null }
         return
       }
       const inside = findRoomAt(plan.rooms, e.point)
@@ -134,6 +225,47 @@ export function createSelectTool(): Tool {
         ctx.preview((p) => moveOpening(p, s.id, along, layer))
       } else if (s.mode === 'box') {
         state = { ...s, to: e.point }
+      } else if (s.mode === 'moveFurniture') {
+        if (!s.op && distance(e.point, s.from) <= pxToModel(DRAG_START_PX, ctx.zoom)) return
+        const { variantId, item, ids } = s
+        const delta = sub(e.point, s.from)
+        let op: Op
+        if (ids.length === 1) {
+          const pose = furniturePose(
+            ctx,
+            add(item.position, delta),
+            item.rotationDeg,
+            item.depth,
+            e.altKey,
+          )
+          op = (p) =>
+            updateFurniture(p, variantId, ids, {
+              position: pose.center,
+              rotationDeg: pose.rotationDeg,
+            })
+        } else {
+          op = (p) => moveFurniture(p, variantId, ids, delta)
+        }
+        state = { ...s, op }
+        ctx.preview(op)
+      } else if (s.mode === 'turnFurniture') {
+        const { variantId, item } = s
+        const free = rotationToward(furnitureBox(item), e.point)
+        const rotationDeg = e.altKey ? free : Math.round(free / ROTATE_STEP_DEG) * ROTATE_STEP_DEG
+        const op: Op = (p) => updateFurniture(p, variantId, [item.id], { rotationDeg })
+        state = { ...s, op }
+        ctx.preview(op)
+      } else if (s.mode === 'resizeFurniture') {
+        const { variantId, item } = s
+        const size = resizeToward(furnitureBox(item), s.side, e.point, MIN_FURNITURE_SIZE)
+        const op: Op = (p) =>
+          updateFurniture(p, variantId, [item.id], {
+            position: size.center,
+            width: size.width,
+            depth: size.depth,
+          })
+        state = { ...s, op }
+        ctx.preview(op)
       }
     },
 
@@ -150,6 +282,17 @@ export function createSelectTool(): Tool {
       } else if (s.mode === 'opening' && s.moved) {
         ctx.preview(null)
         ctx.apply((p) => moveOpening(p, s.id, s.along, layer))
+      } else if (
+        s.mode === 'moveFurniture' ||
+        s.mode === 'turnFurniture' ||
+        s.mode === 'resizeFurniture'
+      ) {
+        if (s.op) {
+          ctx.preview(null)
+          ctx.apply(s.op)
+        } else if (s.mode === 'moveFurniture' && s.ids.length > 1) {
+          ctx.setSelection([s.item.id])
+        }
       } else if (s.mode === 'box') {
         if (distance(s.from, s.to) <= pxToModel(HIT_TOLERANCE_PX, ctx.zoom)) {
           if (s.roomId) ctx.setSelection(toggle(ctx.selection, s.roomId, s.additive))
@@ -172,12 +315,22 @@ export function createSelectTool(): Tool {
         const roomIds = plan.rooms
           .filter((r) => r.polygon.every((corner) => rectContains(rect, corner)))
           .map((r) => r.id)
-        const ids = [...wallIds, ...openingIds, ...roomIds]
+        const furnitureIds = plan.furniture
+          .filter((f) => boxCorners(furnitureBox(f)).every((corner) => rectContains(rect, corner)))
+          .map((f) => f.id)
+        const ids = [...wallIds, ...openingIds, ...roomIds, ...furnitureIds]
         ctx.setSelection(s.additive ? [...new Set([...ctx.selection, ...ids])] : ids)
       }
     },
 
     keyDown(e, ctx) {
+      if (e.key === 'r' || e.key === 'R') {
+        const variantId = variantIdOf(ctx)
+        const ids = selectedFurnitureIds(ctx)
+        if (!variantId || ids.length === 0) return false
+        ctx.apply((p) => rotateFurniture(p, variantId, ids, 90))
+        return true
+      }
       if ((e.key === 'Delete' || e.key === 'Backspace') && ctx.selection.length > 0) {
         const ids = [...ctx.selection]
         if (ctx.apply((p) => deleteElements(p, ids))) ctx.setSelection([])
@@ -187,9 +340,7 @@ export function createSelectTool(): Tool {
     },
 
     cancel(ctx) {
-      if (state.mode === 'endpoint' || state.mode === 'opening' || state.mode === 'corner') {
-        ctx.preview(null)
-      }
+      if (state.mode !== 'idle' && state.mode !== 'box') ctx.preview(null)
       state = { mode: 'idle' }
     },
 
@@ -201,14 +352,31 @@ export function createSelectTool(): Tool {
       const room = selectedRoom(ctx)
       if (room) shapes.push(...room.polygon.map((at): OverlayShape => ({ kind: 'handle', at })))
       const s = state
+      const item = selectedFurniture(ctx)
+      // While an item is dragged its handles would lag behind the preview, so they are hidden.
+      if (item && s.mode === 'idle') {
+        const box = furnitureBox(item)
+        shapes.push(
+          ...BOX_SIDES.map((side): OverlayShape => ({ kind: 'handle', at: sideHandle(box, side) })),
+          {
+            kind: 'rotateHandle',
+            from: sideHandle(box, 'front'),
+            at: rotateHandleAt(item, ctx.zoom),
+          },
+        )
+      }
       if (s.mode === 'box') shapes.push({ kind: 'box', from: s.from, to: s.to })
       if (s.mode === 'endpoint' || s.mode === 'corner') shapes.push(...guidesToOverlay(s.guides))
       return shapes
     },
 
-    hint() {
+    hint(ctx) {
       if (state.mode === 'endpoint') return { key: 'hints.dragEndpoint' }
       if (state.mode === 'corner') return { key: 'hints.dragCorner' }
+      if (state.mode === 'moveFurniture' && state.op) return { key: 'hints.dragFurniture' }
+      if (state.mode === 'turnFurniture') return { key: 'hints.rotateFurniture' }
+      if (state.mode === 'resizeFurniture') return { key: 'hints.resizeFurniture' }
+      if (selectedFurniture(ctx)) return { key: 'hints.furnitureSelected' }
       return { key: 'hints.select' }
     },
   }
