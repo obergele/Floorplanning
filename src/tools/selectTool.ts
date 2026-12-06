@@ -250,6 +250,8 @@ export function createSelectTool(): Tool {
         // Past a limit the wall waits at the limit rather than jumping back.
         const target = Math.round(dot(sub(e.point, s.from), s.normal))
         const shift = furthestShift(ctx.project, layer, s.wallId, s.shift, target)
+        // The preview already shows this shift.
+        if (s.moved && shift === s.shift) return
         state = { ...s, shift, moved: true }
         ctx.preview((p) => dragWall(p, layer, s.wallId, shift))
       } else if (s.mode === 'moveFurniture') {

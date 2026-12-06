@@ -13,6 +13,7 @@ import {
   type Point,
 } from '../geometry/vec'
 import { findStandingWall, findVariant, replaceVariant, resolvePlan, type LayerRef } from './layers'
+import { clampOpeningOffsets } from './openings'
 import { fail, ok, type ModelResult } from './result'
 import { setRoomPolygon } from './rooms'
 import type { Opening, Project, Variant, Wall } from './types'
@@ -56,8 +57,6 @@ interface Node {
   hosts: Wall[]
   /** The line it slides along (a host's or partner's), or null when it moves freely. */
   line: Segment | null
-  /** How far past this end a room corner on the run's face still counts: half the thickest partner. */
-  reach: number
 }
 
 /** A wall outside the run with an end on a run wall's middle; that end moves along the wall. */
@@ -121,9 +120,8 @@ function nodesOf(run: readonly Wall[], walls: readonly Wall[], normal: Point): N
         if (!v) return null
         velocity = v
       }
-      const reach = Math.max(0, ...partners.map((p) => p.wall.thickness / 2))
       const line = hosts[0] ?? partners[0]?.wall ?? null
-      nodes.push({ at, velocity, partners, hosts, line, reach })
+      nodes.push({ at, velocity, partners, hosts, line })
     }
   }
   return nodes
@@ -242,11 +240,27 @@ function moveLayout(
   return changes
 }
 
+/** Whether the walls' bounding boxes, grown by the tolerance, meet: only then can they be attached. */
+function boxesMeet(p: Segment, q: Segment): boolean {
+  const t = ATTACH_TOLERANCE
+  return (
+    Math.min(p.a.x, p.b.x) - t <= Math.max(q.a.x, q.b.x) &&
+    Math.min(q.a.x, q.b.x) - t <= Math.max(p.a.x, p.b.x) &&
+    Math.min(p.a.y, p.b.y) - t <= Math.max(q.a.y, q.b.y) &&
+    Math.min(q.a.y, q.b.y) - t <= Math.max(p.a.y, p.b.y)
+  )
+}
+
 /**
  * Whether the moved walls still work (§2.3 of the design): no wall shorter than the minimum or
- * turned around, and every corner and T among the walls still joined.
+ * turned around, and every corner and T among the walls still joined. With `involves`, only
+ * walls it accepts are checked, alone or in pairs (a plan re-checks only its own walls).
  */
-function wallsHold(walls: readonly Wall[], changes: Changes): boolean {
+function wallsHold(
+  walls: readonly Wall[],
+  changes: Changes,
+  involves: (w: Wall) => boolean = () => true,
+): boolean {
   const after = (w: Wall): Wall => changes.get(w.id) ?? w
   const holds = (y: Wall, z: Wall): boolean =>
     ENDS.every((f) => {
@@ -257,10 +271,57 @@ function wallsHold(walls: readonly Wall[], changes: Changes): boolean {
   for (const wall of walls) {
     const moved = changes.get(wall.id)
     if (!moved) continue
-    if (wallLength(moved) < MIN_WALL_LENGTH) return false
-    if (dot(wallDirection(moved), wallDirection(wall)) <= 0) return false
-    if (walls.some((other) => other !== wall && (!holds(wall, other) || !holds(other, wall)))) {
-      return false
+    if (involves(wall)) {
+      if (wallLength(moved) < MIN_WALL_LENGTH) return false
+      if (dot(wallDirection(moved), wallDirection(wall)) <= 0) return false
+    }
+    const broken = walls.some(
+      (other) =>
+        other !== wall &&
+        (involves(wall) || involves(other)) &&
+        boxesMeet(wall, other) &&
+        (!holds(wall, other) || !holds(other, wall)),
+    )
+    if (broken) return false
+  }
+  return true
+}
+
+/** The open intervals (a0, a1) and (b0, b1) overlap. */
+const overlaps = (a0: number, a1: number, b0: number, b1: number): boolean => a0 < b1 && b0 < a1
+
+/**
+ * Whether the run can sweep from where it stood to `shift` without its body crossing a wall that
+ * lies alongside it (parallel, and overlapping it along its length): it stops where the faces
+ * meet. Judged over the whole sweep, so a fast drag cannot pass through a wall. A wall the run
+ * already overlaps does not hold it, so it can always be dragged out.
+ */
+function sweepClear(
+  run: readonly Wall[],
+  normal: Point,
+  walls: readonly Wall[],
+  shift: number,
+): boolean {
+  if (run.length === 0) return true
+  const origin = run[0].a
+  const direction = wallDirection(run[0])
+  const along = (p: Point): number => dot(sub(p, origin), direction)
+  const across = (p: Point): number => dot(sub(p, origin), normal)
+  for (const r of run) {
+    const [r0, r1] = [along(r.a), along(r.b)].sort((x, y) => x - y)
+    const c = across(r.a)
+    const half = r.thickness / 2
+    for (const w of walls) {
+      if (run.includes(w) || !sameLine(direction, wallDirection(w))) continue
+      const [w0, w1] = [along(w.a), along(w.b)].sort((x, y) => x - y)
+      if (Math.min(r1, w1) - Math.max(r0, w0) <= ATTACH_TOLERANCE) continue
+      const mid = (across(w.a) + across(w.b)) / 2
+      const lo = mid - w.thickness / 2
+      const hi = mid + w.thickness / 2
+      if (overlaps(c - half, c + half, lo, hi)) continue
+      if (overlaps(c + Math.min(0, shift) - half, c + Math.max(0, shift) + half, lo, hi)) {
+        return false
+      }
     }
   }
   return true
@@ -298,9 +359,19 @@ const onLine = (p: Point, s: Segment): boolean =>
 const signedArea = (points: readonly Point[]): number =>
   points.reduce((sum, p, i) => sum + cross(p, points[(i + 1) % points.length]), 0)
 
-/** Both faces of each run wall, reaching past its ends as far as the walls attached there. */
-function facesOf(run: readonly Wall[], nodes: readonly Node[]): Segment[] {
-  const reachAt = (p: Point) => nodes.find((n) => near(n.at, p))?.reach ?? 0
+/**
+ * Both faces of each run wall. A face reaches past the wall's end by half the thickest other wall
+ * with an end there, among `walls` (the walls standing where the rooms are), so a room corner
+ * around the outside of a corner follows too.
+ */
+function facesOf(run: readonly Wall[], walls: readonly Wall[]): Segment[] {
+  const reachAt = (p: Point): number =>
+    Math.max(
+      0,
+      ...walls
+        .filter((w) => !run.includes(w) && ENDS.some((e) => near(w[e], p)))
+        .map((w) => w.thickness / 2),
+    )
   return run.flatMap((w) => {
     const d = wallDirection(w)
     const a = sub(w.a, scale(d, reachAt(w.a)))
@@ -390,7 +461,10 @@ function followInPlan(
       }
     }
   }
-  return wallsHold(standing, new Map([...base, ...changes])) ? changes : null
+  // The structure's own corners and T's were checked in the Structure tab already.
+  const ownIds = new Set(own.map((w) => w.id))
+  const all: Changes = new Map([...base, ...changes])
+  return wallsHold(standing, all, (w) => ownIds.has(w.id)) ? changes : null
 }
 
 /**
@@ -415,7 +489,9 @@ export function dragWall(
   if (!layout) return fail('unknownElement')
   const s = Math.round(shift)
   const changes = moveLayout(layout, plan.walls, movable, s)
-  if (!wallsHold(plan.walls, changes)) return fail('wallBlocked')
+  if (!wallsHold(plan.walls, changes) || !sweepClear(layout.run, layout.normal, plan.walls, s)) {
+    return fail('wallBlocked')
+  }
   const offset = scale(layout.normal, s)
   const before = new Map(plan.walls.map((w) => [w.id, w]))
 
@@ -426,7 +502,7 @@ export function dragWall(
     if (!openings) return fail('openingDoesNotFit')
     const walls = variant.walls.map((w) => changes.get(w.id) ?? w)
     const moved = replaceVariant(project, { ...variant, walls, openings })
-    return followRooms(moved, variant.id, facesOf(layout.run, layout.nodes), offset)
+    return followRooms(moved, variant.id, facesOf(layout.run, plan.walls), offset)
   }
 
   const baseOpenings = shiftOpenings(project.base.openings, before, changes)
@@ -440,6 +516,7 @@ export function dragWall(
   for (const variant of project.variants) {
     const standing = standingIn(project, variant)
     const run = layout.run.filter((w) => standing.includes(w))
+    if (!sweepClear(run, layout.normal, variant.walls, s)) return fail('wallBlocked')
     const own = followInPlan(layout, standing, variant.walls, changes, s)
     if (!own) return fail('wallBlocked')
     const all: Changes = new Map([...changes, ...own])
@@ -448,11 +525,12 @@ export function dragWall(
     if (!openings) return fail('openingDoesNotFit')
     const walls = variant.walls.map((w) => own.get(w.id) ?? w)
     next = replaceVariant(next, { ...variant, walls, openings })
-    const followed = followRooms(next, variant.id, facesOf(run, layout.nodes), offset)
+    const followed = followRooms(next, variant.id, facesOf(run, standing), offset)
     if (!followed.ok) return followed
     next = followed.project
   }
-  return ok(next)
+  // A plan's own openings on structure walls it demolished were not moved above; keep them on.
+  return ok(clampOpeningOffsets(next))
 }
 
 /**
@@ -486,8 +564,11 @@ export function furthestShift(
 ): number {
   const works = (s: number): boolean => dragWall(project, layer, wallId, s).ok
   const target = Math.round(to)
-  if (works(target)) return target
-  let good = from
+  if (target === from || works(target)) return target
+  // Held at a limit, the first step past it already fails: no need to search.
+  const step = from + Math.sign(target - from)
+  if (step === target || !works(step)) return from
+  let good = step
   let bad = target
   while (Math.abs(bad - good) > 1) {
     const mid = Math.round((good + bad) / 2)

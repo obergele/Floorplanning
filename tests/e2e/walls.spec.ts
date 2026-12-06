@@ -48,8 +48,8 @@ test('drags an inner wall sideways, and the rooms in the plan follow', async ({ 
   await clickImage(page, 375, 400)
   await clickImage(page, 825, 400)
   await expect(page.getByTestId('room')).toHaveCount(2)
-  // About 4300 × 4700 mm and 3300 × 4700 mm inside the 300 mm outer walls and the 100 mm
-  // partition. The scale comes from clicks, so the areas vary by a little between browsers.
+  // About 4300 × 4700 mm each, inside the 300 mm outer walls and beside the 100 mm partition.
+  // The scale comes from clicks, so the areas vary by a little between browsers.
   const leftBefore = await roomArea(page, 375, 400)
   const rightBefore = await roomArea(page, 825, 400)
   expect(leftBefore).toBeGreaterThan(19.5)

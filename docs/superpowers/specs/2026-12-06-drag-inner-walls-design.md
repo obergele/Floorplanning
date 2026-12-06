@@ -68,6 +68,9 @@ The drag stops, at the last position that works, before:
 - a moved or stretched wall gets shorter than 10 mm or turns around;
 - a door or window no longer fits on its wall;
 - another wall attached to a stretched wall's middle would be left off its end;
+- the run's face would cross the face of a wall lying alongside it (parallel and overlapping it
+  along its length); judged over the whole drag, so it never passes through such a wall, and a
+  wall it already overlaps does not hold it;
 - a room would be squeezed to nothing or turn inside out.
 
 The wall never jumps back while the pointer keeps moving past a limit; it waits at the limit.
@@ -81,7 +84,7 @@ This covers:
 - rooms on both sides of the run;
 - rooms beside attached walls: their corners at the run slide along the stretched walls' faces;
 - rooms wrapping around the outside of a corner: a face counts up to half the thickness of the
-  walls attached at its ends past the wall's end.
+  walls attached at its ends past the wall's end, counting the walls that stand in that plan.
 
 Room areas and apartment totals update live. Rooms made with the Room tool, or drawn by clicking
 corners that snapped onto wall faces, follow; a corner not on a wall face stays where it is, and
@@ -129,7 +132,9 @@ huoneet seuraavat."
 Every point that moves does so along a straight line, by an amount proportional to the shift: a
 free end along the normal; an end that slides along a wall (its own or another's) by
 `direction × shift / (normal · direction)`. So a drag is computed from the original project for
-any shift, and checked afterwards; checks are cheap enough to repeat a few times per pointer move.
+any shift, and checked afterwards. Checks
+look only at walls whose bounding boxes meet the moved walls, a plan re-checks only pairs with
+its own walls, and a drag held at a limit costs two checks per pointer move.
 
 Steps for one layer (the open tab):
 

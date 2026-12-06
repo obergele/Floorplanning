@@ -151,14 +151,35 @@ describe('dragWall', () => {
     ])
   })
 
-  it('slides along outer walls but stops at their ends', () => {
+  it('stops where its face meets a wall alongside it, and can be dragged back', () => {
     const bare = makeProject({ walls: [...box, makeWall('p1', [2000, 0], [2000, 3000])] })
-    expect(dragWall(bare, BASE_LAYER, 'p1', -2001)).toEqual({ ok: false, error: 'wallBlocked' })
-    expect(furthestShift(bare, BASE_LAYER, 'p1', 0, -5000)).toBe(-2000)
-    expect(ends(unwrap(dragWall(bare, BASE_LAYER, 'p1', -2000)), 'p1')).toEqual([
-      [0, 0],
-      [0, 3000],
+    // w4's face is at x = 50 and p1's left face at x − 50, so p1 stops at x = 100.
+    expect(dragWall(bare, BASE_LAYER, 'p1', -1901)).toEqual({ ok: false, error: 'wallBlocked' })
+    expect(furthestShift(bare, BASE_LAYER, 'p1', 0, -5000)).toBe(-1900)
+    const stopped = unwrap(dragWall(bare, BASE_LAYER, 'p1', -1900))
+    expect(ends(stopped, 'p1')).toEqual([
+      [100, 0],
+      [100, 3000],
     ])
+    expect(wallDrag(stopped, BASE_LAYER, 'p1')).toEqual({ normal: { x: 1, y: 0 } })
+    expect(ends(unwrap(dragWall(stopped, BASE_LAYER, 'p1', 400)), 'p1')).toEqual([
+      [500, 0],
+      [500, 3000],
+    ])
+  })
+
+  it('never passes through a partition alongside it, however far the drag goes', () => {
+    const project = makeProject({
+      walls: [
+        ...box,
+        makeWall('p1', [1000, 0], [1000, 3000]),
+        makeWall('p2', [3000, 0], [3000, 3000]),
+      ],
+    })
+    // Past p2, at x = 3500, nothing overlaps, but p1 would have crossed p2 to get there.
+    expect(dragWall(project, BASE_LAYER, 'p1', 2500)).toEqual({ ok: false, error: 'wallBlocked' })
+    // p1's right face meets p2's left face at x = 2950: p1 at x = 2900.
+    expect(furthestShift(project, BASE_LAYER, 'p1', 0, 2500)).toBe(1900)
   })
 
   it('stops before a room is squeezed to nothing', () => {
@@ -387,6 +408,55 @@ describe('dragWall', () => {
     // Plan B demolishes p1: its own copy of n1 and its rooms stay.
     expect(moved.variants[1].walls).toEqual(project.variants[1].walls)
     expect(rooms(moved, 1)).toEqual(rooms(project, 1))
+  })
+
+  it("in the Structure tab, moves a plan's room around the corner of the plan's own wall", () => {
+    const planned = withPlan(
+      makeProject({ walls: [...box, makeWall('p', [2000, 0], [2000, 1500])] }),
+      {
+        walls: [makeWall('n', [2000, 1500], [4000, 1500])],
+        rooms: [
+          makeRoom('around', [
+            [50, 50],
+            [1950, 50],
+            [1950, 1550],
+            [3950, 1550],
+            [3950, 2950],
+            [50, 2950],
+          ]),
+        ],
+      },
+    )
+    const moved = unwrap(dragWall(planned, BASE_LAYER, 'p', 500))
+    expect(ends(moved, 'n')).toEqual([
+      [2500, 1500],
+      [4000, 1500],
+    ])
+    expect(rooms(moved)).toEqual([
+      [
+        [50, 50],
+        [2450, 50],
+        [2450, 1550],
+        [3950, 1550],
+        [3950, 2950],
+        [50, 2950],
+      ],
+    ])
+  })
+
+  it("pulls a plan's door back onto a structure wall it demolished that got shorter", () => {
+    const project = withPlan(
+      makeProject({
+        walls: [
+          ...box,
+          makeWall('p1', [2000, 0], [2000, 3000]),
+          makeWall('q1', [2000, 1500], [4000, 1500]),
+        ],
+      }),
+      { demolishedBaseWallIds: ['q1'], openings: [makeOpening('d2', 'q1', { offset: 1000 })] },
+    )
+    // q1 becomes 1000 mm long; the 900 mm door fits only from offset 100.
+    expect(offsetOf(unwrap(dragWall(project, BASE_LAYER, 'p1', 1000)), 'd2')).toBe(100)
   })
 
   it("does not drag a plan's own wall that meets a structure wall at a corner", () => {

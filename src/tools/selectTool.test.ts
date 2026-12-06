@@ -478,6 +478,10 @@ describe('select tool dragging an inner wall', () => {
     expect(state.preview?.base.walls.find((w) => w.id === 'p1')).toMatchObject({
       a: { x: 3899, y: 0 },
     })
+    tool.pointerMove(at(9000, 500), ctx)
+    expect(state.preview?.base.walls.find((w) => w.id === 'p1')).toMatchObject({
+      a: { x: 3899, y: 0 },
+    })
     tool.pointerMove(at(2400, 500), ctx)
     tool.pointerUp(at(2400, 500), ctx)
     expect(p1(state)).toMatchObject({ a: { x: 2400, y: 0 }, b: { x: 2400, y: 3000 } })
