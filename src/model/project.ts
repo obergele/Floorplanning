@@ -1,4 +1,4 @@
-import { DEFAULT_WALL_HEIGHT } from './defaults'
+import { DEFAULT_WALL_HEIGHT, OPENING_DEFAULTS } from './defaults'
 import type { IdGen } from './ids'
 import { fail, isPositiveInt, ok, type ModelResult } from './result'
 import { SCHEMA_VERSION, type Mm, type Project, type Variant } from './types'
@@ -25,6 +25,8 @@ export function createProject({
     updatedAt: now,
     northAngle: 0,
     defaultWallHeight: DEFAULT_WALL_HEIGHT,
+    defaultDoorWidth: OPENING_DEFAULTS.door.width,
+    defaultWindowWidth: OPENING_DEFAULTS.window.width,
     base: { walls: [], openings: [] },
     variants: [emptyVariant(newId(), currentVariantName)],
   }
@@ -47,19 +49,29 @@ export function emptyVariant(id: string, name: string): Variant {
 export interface ProjectSettingsPatch {
   name?: string
   defaultWallHeight?: Mm
+  defaultDoorWidth?: Mm
+  defaultWindowWidth?: Mm
   northAngle?: number
 }
+
+const validMm = (value: Mm | undefined): boolean => value === undefined || isPositiveInt(value)
 
 export function updateProjectSettings(project: Project, patch: ProjectSettingsPatch): ModelResult {
   const name = patch.name === undefined ? project.name : patch.name.trim()
   if (name === '') return fail('invalidValue')
-  if (patch.defaultWallHeight !== undefined && !isPositiveInt(patch.defaultWallHeight)) {
+  if (
+    !validMm(patch.defaultWallHeight) ||
+    !validMm(patch.defaultDoorWidth) ||
+    !validMm(patch.defaultWindowWidth)
+  ) {
     return fail('invalidValue')
   }
   return ok({
     ...project,
     name,
     defaultWallHeight: patch.defaultWallHeight ?? project.defaultWallHeight,
+    defaultDoorWidth: patch.defaultDoorWidth ?? project.defaultDoorWidth,
+    defaultWindowWidth: patch.defaultWindowWidth ?? project.defaultWindowWidth,
     northAngle: patch.northAngle ?? project.northAngle,
   })
 }

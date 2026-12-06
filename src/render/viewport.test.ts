@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { setBackdrop } from '../model/backdrop'
-import { makeProject, makeRoom, makeWall, withPlan } from '../model/testing'
+import { makeFurniture, makeProject, makeRoom, makeWall, withPlan } from '../model/testing'
 import {
   fitBounds,
   modelToScreen,
@@ -79,5 +79,17 @@ describe('viewport', () => {
     expect(scaleDenominator(1 / (100 * MM_PER_CSS_PX))).toBe(100)
     const z = zoomToScale({ zoom: 1, panX: 0, panY: 0 }, 50, { width: 800, height: 600 })
     expect(scaleDenominator(z.zoom)).toBe(50)
+  })
+
+  it('includes furniture in the bounds, turned', () => {
+    const furnished = withPlan(makeProject({ walls: [makeWall('w1', [0, 0], [1000, 0])] }), {
+      furniture: [makeFurniture('f1', [3000, 500], { width: 1000, depth: 2000, rotationDeg: 90 })],
+    })
+    const b = projectBounds(furnished)
+    // A quarter turn makes the 1000 × 2000 item cover x 2000–4000 and y 0–1000.
+    expect(b && { maxX: Math.round(b.maxX), maxY: Math.round(b.maxY) }).toEqual({
+      maxX: 4000,
+      maxY: 1000,
+    })
   })
 })

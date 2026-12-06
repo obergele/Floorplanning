@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { endExtension, toPointsAttr, wallPolygon, type WallLike } from './wallShape'
+import { endExtension, toPointsAttr, wallFaces, wallPolygon, type WallLike } from './wallShape'
 
 const w = (id: string, a: [number, number], b: [number, number], thickness = 200): WallLike => ({
   id,
@@ -46,5 +46,31 @@ describe('toPointsAttr', () => {
         { x: 3, y: 4 },
       ]),
     ).toBe('1,2 3,4')
+  })
+})
+
+describe('wallFaces', () => {
+  it('lists the four sides of a free-standing wall with normals pointing away from it', () => {
+    expect(wallFaces([w('w1', [0, 0], [1000, 0], 100)])).toEqual([
+      { a: { x: 0, y: -50 }, b: { x: 1000, y: -50 }, normal: { x: 0, y: -1 } },
+      { a: { x: 1000, y: -50 }, b: { x: 1000, y: 50 }, normal: { x: 1, y: 0 } },
+      { a: { x: 1000, y: 50 }, b: { x: 0, y: 50 }, normal: { x: 0, y: 1 } },
+      { a: { x: 0, y: 50 }, b: { x: 0, y: -50 }, normal: { x: -1, y: 0 } },
+    ])
+  })
+
+  it('gives joined walls inner faces that reach into the corners, facing the room', () => {
+    const faces = wallFaces([
+      w('w1', [0, 0], [4000, 0], 100),
+      w('w2', [4000, 0], [4000, 3000], 100),
+      w('w3', [4000, 3000], [0, 3000], 100),
+      w('w4', [0, 3000], [0, 0], 100),
+    ])
+    expect(faces).toHaveLength(16)
+    expect(faces).toContainEqual({
+      a: { x: 4050, y: 50 },
+      b: { x: -50, y: 50 },
+      normal: { x: 0, y: 1 },
+    })
   })
 })

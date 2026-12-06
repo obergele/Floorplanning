@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { FURNITURE, FURNITURE_CATEGORIES } from '../catalog/furniture'
 import { en } from './en'
 import { fi } from './fi'
-import { formatArea, formatLength, formatNumber, formatScale } from './format'
+import {
+  formatArea,
+  formatDay,
+  formatLength,
+  formatMetres,
+  formatNumber,
+  formatScale,
+} from './format'
 import i18n from './index'
 import { detectLanguage } from './language'
 
@@ -39,6 +47,25 @@ describe('translations', () => {
     expect(tFi('props.colorN', { n: 2 })).toBe('Väri 2')
   })
 
+  it('names every furniture item and category', () => {
+    expect(Object.keys(en.furniture.items).sort()).toEqual(FURNITURE.map((d) => d.id).sort())
+    expect(Object.keys(en.furniture.categories).sort()).toEqual([...FURNITURE_CATEGORIES].sort())
+  })
+
+  it('fills in the placeholders and plurals of the furniture, compare, and export texts', () => {
+    const tEn = i18n.getFixedT('en')
+    const tFi = i18n.getFixedT('fi')
+    expect(tEn('props.furniture', { count: 1 })).toBe('1 furniture item selected')
+    expect(tEn('props.furniture', { count: 2 })).toBe('2 furniture items selected')
+    expect(tFi('props.furniture', { count: 3 })).toBe('3 kalustetta valittu')
+    expect(tEn('hints.furniturePlace', { name: 'Sofa' })).toMatch(/^Click to place: Sofa\. /)
+    expect(tEn('furniture.size', { width: '1,600', depth: '2,000' })).toBe('1,600 × 2,000 mm')
+    expect(tEn('sheet.scale', { denominator: 50 })).toBe('Scale 1:50')
+    expect(tFi('sheet.scale', { denominator: 50 })).toBe('Mittakaava 1:50')
+    expect(tFi('export.comparing', { left: 'A', right: 'B' })).toBe('A ja B vierekkäin')
+    expect(tEn('compare.legend', { name: 'Plan A' })).toBe('Apartments in Plan A')
+  })
+
   it('has the refit message for a room that is no longer enclosed', () => {
     expect(en.messages.refitNotEnclosed).toBe(
       "This room is no longer enclosed by walls, so it can't be refitted.",
@@ -74,6 +101,18 @@ describe('formatting', () => {
   it('formats decimals with the local separator', () => {
     expect(formatNumber(84.5, 'fi', 1)).toBe('84,5')
     expect(formatNumber(84.5, 'en', 1)).toBe('84.5')
+  })
+
+  it('formats lengths in metres for the scale bar', () => {
+    expect(formatMetres(5000, 'en')).toBe('5 m')
+    expect(formatMetres(1500, 'en')).toBe('1.5 m')
+    expect(formatMetres(500, 'fi')).toBe('0,5 m')
+    expect(formatMetres(20_000, 'fi')).toBe('20 m')
+  })
+
+  it('formats a day without the time', () => {
+    expect(formatDay('2026-12-06T12:00:00.000Z', 'en')).toBe('December 6, 2026')
+    expect(formatDay('2026-12-06T12:00:00.000Z', 'fi')).toBe('6. joulukuuta 2026')
   })
 
   it('formats scales', () => {

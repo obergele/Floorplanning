@@ -3,9 +3,13 @@ import { isTypingTarget } from '../render/dom'
 import { PlanCanvas, type CanvasPointer } from '../render/PlanCanvas'
 import { fitBounds, projectBounds, type Size } from '../render/viewport'
 import { selectRenderedProject, useEditor } from '../store/editorStore'
+import type { TextRef } from '../store/types'
 import { createTool } from '../tools/createTool'
+import { placeFurniture } from '../tools/furnitureTool'
 import { CalibrateDialog } from './CalibrateDialog'
+import { CompareView } from './CompareView'
 import { createStoreToolContext } from './editorToolContext'
+import { ExportDialog } from './ExportDialog'
 import { HintBar } from './HintBar'
 import { NewVariantDialog } from './NewVariantDialog'
 import type { ProjectStorage } from './projectActions'
@@ -17,6 +21,9 @@ import { UploadDialog } from './UploadDialog'
 import { useObjectUrl } from './useObjectUrl'
 import { useProjectFileDrop } from './useProjectFileDrop'
 
+const NO_SIZE: Size = { width: 0, height: 0 }
+const COMPARE_HINT: TextRef = { key: 'hints.compare' }
+
 export function Editor({ repo, autosaver }: ProjectStorage) {
   useProjectFileDrop({ repo, autosaver }, (error) =>
     useEditor.getState().showMessage({ key: `errors.${error}`, tone: 'error' }),
@@ -24,8 +31,11 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
   const project = useEditor(selectRenderedProject)
   const toolId = useEditor((s) => s.tool)
   const layer = useEditor((s) => s.layer)
+  const comparing = useEditor((s) => s.compare !== null)
   const viewport = useEditor((s) => s.viewport)
   const selection = useEditor((s) => s.selection)
+  const wallsVisible = useEditor((s) => s.wallsVisible)
+  const demolishedVisible = useEditor((s) => s.demolishedVisible)
   const dialog = useEditor((s) => s.dialog)
   const image = useEditor((s) => {
     const imageId = s.history?.present.backdrop?.imageId
@@ -51,10 +61,18 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
       tool.cancel(ctx)
       rerender()
     },
-    [tool, ctx, layerKey],
+    [tool, ctx, layerKey, comparing],
   )
 
-  const [size, setSize] = useState<Size>({ width: 0, height: 0 })
+  // The canvas size per layout. Entering or leaving the comparison swaps the canvases, so the
+  // size counts only once the new canvas has reported it; then the view is fitted again.
+  const layoutKey = comparing ? 'compare' : 'edit'
+  const [measured, setMeasured] = useState<{ key: string; size: Size }>({
+    key: 'edit',
+    size: NO_SIZE,
+  })
+  const size = measured.key === layoutKey ? measured.size : NO_SIZE
+  const onResize = (next: Size) => setMeasured({ key: layoutKey, size: next })
   const sizeRef = useRef(size)
   useEffect(() => {
     sizeRef.current = size
@@ -68,12 +86,19 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
     const editor = useEditor.getState()
     const present = editor.history?.present
     if (present) editor.setViewport(fitBounds(projectBounds(present), sizeRef.current))
-  }, [hasSize, projectId, scanKey])
+  }, [hasSize, projectId, scanKey, layoutKey])
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const editor = useEditor.getState()
-      if (isTypingTarget(e.target) || editor.dialog) return
+      if (editor.dialog) return
+      // A plan picker keeps focus after a choice, so Esc must still end the comparison from it.
+      const inSelect = e.target instanceof HTMLSelectElement
+      if (editor.compare && e.key === 'Escape' && inSelect) {
+        editor.setCompare(null)
+        return
+      }
+      if (isTypingTarget(e.target)) return
       const mod = e.ctrlKey || e.metaKey
       const key = e.key.toLowerCase()
       if (mod && key === 'z') {
@@ -91,6 +116,10 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
       }
       if (e.key === 'Alt') {
         e.preventDefault() // keep Windows from moving focus to the browser menu
+        return
+      }
+      if (editor.compare) {
+        if (e.key === 'Escape') editor.setCompare(null)
         return
       }
       if (mod) return
@@ -127,30 +156,47 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
         }}
       />
       <SaveBanner />
-      <div className="editor-body">
-        <Toolbar />
-        <div className="canvas-area">
-          <PlanCanvas
-            project={project}
-            layer={layer}
-            imageUrl={imageUrl}
-            viewport={viewport}
-            selection={selection}
-            overlay={tool.overlay(ctx)}
-            handTool={toolId === 'pan'}
-            onViewportChange={(v) => useEditor.getState().setViewport(v)}
-            onPointerDown={forward((p) => tool.pointerDown(p, ctx))}
-            onPointerMove={forward((p) => tool.pointerMove(p, ctx))}
-            onPointerUp={forward((p) => tool.pointerUp(p, ctx))}
-            onResize={setSize}
-          />
-        </div>
-        <PropertiesPanel />
+      <div className={comparing ? 'editor-body editor-body--compare' : 'editor-body'}>
+        {comparing ? (
+          <CompareView imageUrl={imageUrl} onResize={onResize} />
+        ) : (
+          <>
+            <Toolbar />
+            <div className="canvas-area">
+              <PlanCanvas
+                wallsVisible={wallsVisible}
+                demolishedVisible={demolishedVisible}
+                project={project}
+                layer={layer}
+                imageUrl={imageUrl}
+                viewport={viewport}
+                selection={selection}
+                overlay={tool.overlay(ctx)}
+                handTool={toolId === 'pan'}
+                onViewportChange={(v) => useEditor.getState().setViewport(v)}
+                onPointerDown={forward((p) => tool.pointerDown(p, ctx))}
+                onPointerMove={forward((p) => tool.pointerMove(p, ctx))}
+                onPointerUp={forward((p) => tool.pointerUp(p, ctx))}
+                onDropFurniture={
+                  layer.kind === 'variant'
+                    ? (catalogId, p) => {
+                        placeFurniture(ctx, catalogId, p.point, 0, p.altKey)
+                        rerender()
+                      }
+                    : undefined
+                }
+                onResize={onResize}
+              />
+            </div>
+            <PropertiesPanel />
+          </>
+        )}
       </div>
-      <HintBar hint={tool.hint(ctx)} size={size} />
+      <HintBar hint={comparing ? COMPARE_HINT : tool.hint(ctx)} size={size} />
       {dialog?.kind === 'upload' && <UploadDialog />}
       {dialog?.kind === 'calibrate' && <CalibrateDialog p1={dialog.p1} p2={dialog.p2} />}
       {dialog?.kind === 'newVariant' && <NewVariantDialog />}
+      {dialog?.kind === 'export' && <ExportDialog />}
     </div>
   )
 }

@@ -6,7 +6,7 @@ const ids = [...new Set([...BASE_TOOLS, ...VARIANT_TOOLS])]
 
 describe('createTool', () => {
   it('creates every tool with a matching id', () => {
-    expect(ids).toHaveLength(11)
+    expect(ids).toHaveLength(12)
     for (const id of ids) expect(createTool(id).id).toBe(id)
   })
 })

@@ -42,6 +42,7 @@ describe('Toolbar', () => {
       'Demolish',
       'Room',
       'Apartment',
+      'Furniture',
     ])
     expect(screen.getByLabelText('Wall type')).toBeInTheDocument()
   })
@@ -53,5 +54,27 @@ describe('Toolbar', () => {
     expect(useEditor.getState().tool).toBe('room')
     expect(screen.getByRole('button', { name: 'Room' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('turns the walls off and on with "Show walls", in every tab', () => {
+    render(<Toolbar />)
+    const toggle = screen.getByLabelText('Show walls')
+    expect(toggle).toBeChecked()
+    fireEvent.click(toggle)
+    expect(useEditor.getState().wallsVisible).toBe(false)
+    expect(toggle).not.toBeChecked()
+    fireEvent.click(toggle)
+    expect(useEditor.getState().wallsVisible).toBe(true)
+  })
+  it('offers "Show demolished walls" in plan tabs only', () => {
+    const { unmount } = render(<Toolbar />)
+    expect(screen.queryByLabelText('Show demolished walls')).toBe(null)
+    unmount()
+    useEditor.getState().setLayer(variantLayer(PLAN_ID))
+    render(<Toolbar />)
+    const toggle = screen.getByLabelText('Show demolished walls')
+    expect(toggle).toBeChecked()
+    fireEvent.click(toggle)
+    expect(useEditor.getState().demolishedVisible).toBe(false)
   })
 })

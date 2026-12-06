@@ -10,7 +10,15 @@ import {
   withLayerStructure,
 } from './layers'
 import { emptyVariant } from './project'
-import { makeOpening, makeProject, makeRoom, makeWall, PLAN_ID, withPlan } from './testing'
+import {
+  makeFurniture,
+  makeOpening,
+  makeProject,
+  makeRoom,
+  makeWall,
+  PLAN_ID,
+  withPlan,
+} from './testing'
 import type { Project } from './types'
 
 const baseWalls = [makeWall('w1', [0, 0], [4000, 0]), makeWall('w2', [4000, 0], [4000, 3000])]
@@ -153,6 +161,13 @@ describe('resolvePlan', () => {
     }
     expect(ids(resolvePlan(two, plan).walls)).toEqual(['w1', 'pw1'])
     expect(ids(resolvePlan(two, variantLayer('v2')).walls)).toEqual(['w1', 'w2', 'x1'])
+  })
+
+  it("lists the plan's furniture, and none in the Structure tab", () => {
+    const furnished = withPlan(project(), { furniture: [makeFurniture('f1', [500, 500])] })
+    expect(resolvePlan(furnished, plan).furniture.map((f) => f.id)).toEqual(['f1'])
+    expect(resolvePlan(furnished, BASE_LAYER).furniture).toEqual([])
+    expect(resolvePlan(furnished, variantLayer('nope')).furniture).toEqual([])
   })
 
   it('resolves an unknown plan like an empty one', () => {

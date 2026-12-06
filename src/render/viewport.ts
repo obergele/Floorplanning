@@ -1,4 +1,6 @@
+import { boxCorners } from '../geometry/orientedBox'
 import { backdropCorners } from '../model/backdrop'
+import { furnitureBox } from '../model/furniture'
 import type { Point, Project } from '../model/types'
 import type { Viewport } from '../store/types'
 
@@ -44,6 +46,7 @@ export function projectBounds(project: Project): Bounds | null {
   for (const variant of project.variants) {
     points.push(...variant.walls.flatMap((w) => [w.a, w.b]))
     points.push(...variant.rooms.flatMap((r) => r.polygon))
+    for (const item of variant.furniture) points.push(...boxCorners(furnitureBox(item)))
   }
   if (project.backdrop) points.push(...backdropCorners(project.backdrop))
   if (points.length === 0) return null

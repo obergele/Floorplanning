@@ -7,6 +7,15 @@ export type OverlayShape =
   | { kind: 'guide'; from: Point; to: Point }
   | { kind: 'snap'; at: Point }
   | { kind: 'dimension'; from: Point; to: Point }
+  | {
+      kind: 'previewFurniture'
+      catalogId: string
+      position: Point
+      rotationDeg: number
+      width: number
+      depth: number
+    }
+  | { kind: 'rotateHandle'; from: Point; at: Point }
   | { kind: 'measure'; from: Point; to: Point }
   | { kind: 'box'; from: Point; to: Point }
   | { kind: 'handle'; at: Point }

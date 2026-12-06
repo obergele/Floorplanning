@@ -21,6 +21,8 @@ describe('createProject', () => {
       updatedAt: TEST_NOW,
       northAngle: 0,
       defaultWallHeight: 2600,
+      defaultDoorWidth: 900,
+      defaultWindowWidth: 1200,
       base: { walls: [], openings: [] },
       variants: [
         {
@@ -57,6 +59,19 @@ describe('updateProjectSettings', () => {
     expect(updateProjectSettings(p, { name: '   ' })).toEqual(invalid)
     expect(updateProjectSettings(p, { defaultWallHeight: 0 })).toEqual(invalid)
     expect(updateProjectSettings(p, { defaultWallHeight: 2500.5 })).toEqual(invalid)
+  })
+
+  it('sets the default door and window widths', () => {
+    const p = unwrap(
+      updateProjectSettings(makeProject(), { defaultDoorWidth: 800, defaultWindowWidth: 1500 }),
+    )
+    expect(p).toMatchObject({ defaultDoorWidth: 800, defaultWindowWidth: 1500 })
+  })
+
+  it('rejects door and window widths that are not positive whole numbers', () => {
+    const invalid = { ok: false, error: 'invalidValue' }
+    expect(updateProjectSettings(makeProject(), { defaultDoorWidth: 0 })).toEqual(invalid)
+    expect(updateProjectSettings(makeProject(), { defaultWindowWidth: 1200.5 })).toEqual(invalid)
   })
 })
 

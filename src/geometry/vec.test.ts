@@ -8,9 +8,11 @@ import {
   leftNormal,
   length,
   normalize,
+  normalizeDegrees,
   pointsEqual,
   rotate,
   rotateAround,
+  roundDegrees,
   roundPoint,
   sub,
 } from './vec'
@@ -76,5 +78,23 @@ describe('vec', () => {
         expect(cross(p, q) + cross(q, p)).toBeCloseTo(0)
       }),
     )
+  })
+})
+
+describe('angles', () => {
+  it('brings angles into [0, 360)', () => {
+    expect(normalizeDegrees(370)).toBe(10)
+    expect(normalizeDegrees(-90)).toBe(270)
+    expect(normalizeDegrees(360)).toBe(0)
+    expect(normalizeDegrees(45.5)).toBe(45.5)
+  })
+
+  it('rounds stored angles to a millionth of a degree, never to -0 or 360', () => {
+    expect(roundDegrees(89.99999999)).toBe(90)
+    expect(roundDegrees(12.3456789)).toBe(12.345679)
+    expect(roundDegrees(-90)).toBe(270)
+    expect(roundDegrees(359.9999999)).toBe(0)
+    expect(Object.is(roundDegrees(-0), 0)).toBe(true)
+    expect(Object.is(roundDegrees(-1e-9), 0)).toBe(true)
   })
 })

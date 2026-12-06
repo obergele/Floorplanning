@@ -1,4 +1,4 @@
-import { add, leftNormal, normalize, pointsEqual, scale, sub, type Point } from './vec'
+import { add, dot, leftNormal, lerp, normalize, pointsEqual, scale, sub, type Point } from './vec'
 
 export interface WallLike {
   id: string
@@ -30,3 +30,30 @@ export function wallPolygon(wall: WallLike, walls: readonly WallLike[]): Point[]
 
 export const toPointsAttr = (points: readonly Point[]): string =>
   points.map((p) => `${p.x},${p.y}`).join(' ')
+
+/** One side of a wall's footprint. `normal` is a unit vector pointing away from the wall. */
+export interface WallFace {
+  a: Point
+  b: Point
+  normal: Point
+}
+
+/** Adding 0 turns -0 into 0, so faces compare and serialise cleanly. */
+const tidy = (p: Point): Point => ({ x: p.x + 0, y: p.y + 0 })
+
+/** Every side of every wall's footprint, the short ends included, in wallPolygon order. */
+export function wallFaces(walls: readonly WallLike[]): WallFace[] {
+  const faces: WallFace[] = []
+  for (const wall of walls) {
+    const corners = wallPolygon(wall, walls)
+    const centre = lerp(wall.a, wall.b, 0.5)
+    corners.forEach((a, i) => {
+      const b = corners[(i + 1) % corners.length]
+      if (pointsEqual(a, b)) return
+      const n = leftNormal(normalize(sub(b, a)))
+      const outward = dot(n, sub(lerp(a, b, 0.5), centre)) >= 0
+      faces.push({ a, b, normal: tidy(outward ? n : scale(n, -1)) })
+    })
+  }
+  return faces
+}

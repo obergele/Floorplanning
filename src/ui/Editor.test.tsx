@@ -1,10 +1,11 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FURNITURE_DRAG_TYPE } from '../catalog/furniture'
 import { setBackdrop } from '../model/backdrop'
 import { sequentialIds } from '../model/ids'
 import { variantLayer } from '../model/layers'
-import { makeProject, makeWall, PLAN_ID } from '../model/testing'
+import { makeProject, makeRoom, makeWall, PLAN_ID, withPlan } from '../model/testing'
 import { addVariant } from '../model/variants'
 import { fitBounds, projectBounds } from '../render/viewport'
 import { resetEditor, useEditor } from '../store/editorStore'
@@ -28,6 +29,23 @@ const clickCanvas = (x: number, y: number) => {
   pointer('pointerMove', x, y)
   pointer('pointerDown', x, y)
   pointer('pointerUp', x, y)
+}
+
+/**
+ * A drag event as a browser sends it. jsdom has no DragEvent or DataTransfer, so this is a mouse
+ * event with a stand-in for dataTransfer.
+ */
+function dragEvent(type: 'dragover' | 'drop', catalogId: string | null, x: number, y: number) {
+  const event = new MouseEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y })
+  Object.defineProperty(event, 'dataTransfer', {
+    value: {
+      types: catalogId === null ? ['text/plain'] : [FURNITURE_DRAG_TYPE],
+      getData: (format: string) => (format === FURNITURE_DRAG_TYPE ? (catalogId ?? '') : ''),
+      dropEffect: 'none',
+      files: [],
+    },
+  })
+  return event
 }
 
 /** jsdom has no layout; report a fixed canvas size so the editor can fit the view. */
@@ -243,4 +261,177 @@ describe('Editor', () => {
       )
     })
   })
+})
+
+describe('Editor furnishing', () => {
+  const furniture = () => useEditor.getState().history?.present.variants[0].furniture ?? []
+
+  it('places the armed library item with a click on the plan', () => {
+    render(<Editor {...storage} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Current' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Furniture' }))
+    fireEvent.click(screen.getByRole('button', { name: /^Sofa/ }))
+    clickCanvas(3000, 3000)
+    expect(furniture()).toMatchObject([
+      {
+        catalogId: 'sofa',
+        position: { x: 3000, y: 3000 },
+        rotationDeg: 0,
+        width: 2000,
+        depth: 900,
+      },
+    ])
+    expect(screen.getAllByTestId('furniture')).toHaveLength(1)
+    expect(screen.getByText('1 furniture item selected')).toBeInTheDocument()
+  })
+
+  it('places an item dropped from the library and selects it', () => {
+    render(<Editor {...storage} />)
+    fireEvent.click(screen.getByRole('tab', { name: 'Current' }))
+    fireEvent(screen.getByTestId('plan-canvas'), dragEvent('drop', 'chair', 500, 400))
+    expect(furniture()).toMatchObject([{ catalogId: 'chair', position: { x: 500, y: 400 } }])
+    expect(useEditor.getState().selection).toEqual([furniture()[0].id])
+  })
+
+  it('takes no drops in the Structure tab', () => {
+    render(<Editor {...storage} />)
+    fireEvent(screen.getByTestId('plan-canvas'), dragEvent('drop', 'chair', 500, 400))
+    expect(furniture()).toEqual([])
+  })
+})
+
+describe('Editor comparing plans', () => {
+  beforeEach(() => {
+    useEditor
+      .getState()
+      .apply((p) => addVariant(p, { id: 'plan-b', name: 'Plan B' }, sequentialIds('c')))
+  })
+
+  it('shows two plans side by side without tools, and Esc ends it', () => {
+    render(<Editor {...storage} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    expect(screen.getAllByTestId('compare-column')).toHaveLength(2)
+    expect(screen.getAllByTestId('plan-canvas')).toHaveLength(2)
+    expect(screen.getByLabelText('Left plan')).toHaveValue(PLAN_ID)
+    expect(screen.getByLabelText('Right plan')).toHaveValue('plan-b')
+    expect(screen.queryByRole('button', { name: 'Wall' })).toBe(null)
+    expect(screen.queryByRole('complementary', { name: 'Properties' })).toBe(null)
+    expect(screen.getByRole('status')).toHaveTextContent('Comparing two plans.')
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(useEditor.getState().compare).toBe(null)
+    expect(screen.getAllByTestId('plan-canvas')).toHaveLength(1)
+  })
+
+  it('ends with Esc while a plan picker has focus, but not in a text field', () => {
+    render(<Editor {...storage} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    fireEvent.keyDown(screen.getByLabelText('Project name'), { key: 'Escape' })
+    expect(useEditor.getState().compare).not.toBe(null)
+    fireEvent.keyDown(screen.getByLabelText('Right plan'), { key: 'Escape' })
+    expect(useEditor.getState().compare).toBe(null)
+  })
+
+  it('draws each plan in its own column with its own legend', () => {
+    act(() => {
+      useEditor.getState().update((p) =>
+        withPlan(p, {
+          rooms: [
+            makeRoom(
+              'r1',
+              [
+                [0, 0],
+                [4000, 0],
+                [4000, 3000],
+                [0, 3000],
+              ],
+              { unitId: 'u1' },
+            ),
+          ],
+          units: [{ id: 'u1', name: 'Apartment A', color: '#2563eb' }],
+        }),
+      )
+    })
+    render(<Editor {...storage} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    const [left, right] = screen.getAllByTestId('compare-column')
+    expect(within(left).getAllByTestId('room')).toHaveLength(1)
+    expect(within(right).queryAllByTestId('room')).toHaveLength(0)
+    const legend = within(left).getByRole('list', { name: 'Apartments in Current' })
+    expect(legend).toHaveTextContent('Apartment A')
+    expect(legend).toHaveTextContent('12.0 m²')
+    expect(within(right).getByText('No apartments yet.')).toBeInTheDocument()
+  })
+
+  it('switches a column to another plan', () => {
+    useEditor
+      .getState()
+      .apply((p) => addVariant(p, { id: 'plan-c', name: 'Plan C' }, sequentialIds('d')))
+    render(<Editor {...storage} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    fireEvent.change(screen.getByLabelText('Right plan'), { target: { value: 'plan-c' } })
+    expect(useEditor.getState().compare).toEqual({ left: PLAN_ID, right: 'plan-c' })
+  })
+
+  it('ends the comparison when a tab is clicked, and opens that tab', () => {
+    render(<Editor {...storage} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    fireEvent.click(screen.getByRole('tab', { name: 'Plan B' }))
+    expect(useEditor.getState().compare).toBe(null)
+    expect(useEditor.getState().layer).toEqual(variantLayer('plan-b'))
+  })
+
+  it('fits the view again when the comparison opens', () => {
+    const size = { width: 800, height: 600 }
+    reportCanvasSize(size)
+    render(<Editor {...storage} />)
+    act(() => useEditor.getState().setViewport({ zoom: 0.5, panX: 10, panY: 20 }))
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    const present = useEditor.getState().history?.present
+    if (!present) throw new Error('no project')
+    expect(useEditor.getState().viewport).toEqual(fitBounds(projectBounds(present), size))
+  })
+  it('hides demolished walls in the plan and in the comparison, without changing the plan', () => {
+    act(() =>
+      useEditor
+        .getState()
+        .update((p) =>
+          withPlan(
+            { ...p, base: { ...p.base, walls: [makeWall('w1', [0, 100], [4000, 100])] } },
+            { demolishedBaseWallIds: ['w1'] },
+          ),
+        ),
+    )
+    useEditor.getState().setLayer(variantLayer(PLAN_ID))
+    render(<Editor {...storage} />)
+    expect(screen.getAllByTestId('demolished-wall')).toHaveLength(1)
+    const before = useEditor.getState().history?.present
+    fireEvent.click(screen.getByLabelText('Show demolished walls'))
+    expect(screen.queryAllByTestId('demolished-wall')).toHaveLength(0)
+    expect(useEditor.getState().history?.present).toBe(before)
+    fireEvent.click(screen.getByRole('button', { name: 'Compare' }))
+    expect(screen.queryAllByTestId('demolished-wall')).toHaveLength(0)
+  })
+})
+
+it('shows the export dialog from the Export button', () => {
+  render(<Editor {...storage} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Export' }))
+  expect(screen.getByRole('dialog', { name: 'Export plan' })).toBeInTheDocument()
+})
+
+it('hides the walls, and still places a door on a hidden wall', () => {
+  act(() =>
+    useEditor.getState().update((p) => ({
+      ...p,
+      base: { ...p.base, walls: [makeWall('w1', [0, 100], [4000, 100])] },
+    })),
+  )
+  render(<Editor {...storage} />)
+  expect(screen.getAllByTestId('wall')).toHaveLength(1)
+  fireEvent.click(screen.getByLabelText('Show walls'))
+  expect(screen.queryAllByTestId('wall')).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: 'Door' }))
+  clickCanvas(2000, 100)
+  expect(useEditor.getState().history?.present.base.openings).toHaveLength(1)
+  expect(screen.getAllByTestId('opening')).toHaveLength(1)
 })

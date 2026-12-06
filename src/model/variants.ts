@@ -29,7 +29,9 @@ function copyVariant(source: Variant, id: string, name: string, newId: IdGen): V
   const openings = source.openings.map((o) => ({ ...o, id: renew(o.id), wallId: follow(o.wallId) }))
   const units = source.units.map((u) => {
     const unit: Unit = { ...u, id: renew(u.id) }
-    if (u.entranceOpeningId !== undefined) unit.entranceOpeningId = follow(u.entranceOpeningId)
+    if (u.entranceOpeningIds !== undefined) {
+      unit.entranceOpeningIds = u.entranceOpeningIds.map(follow)
+    }
     return unit
   })
   const rooms = source.rooms.map((r) => {

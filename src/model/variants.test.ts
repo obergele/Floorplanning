@@ -43,8 +43,8 @@ const planned = (): Project =>
       walls: [makeWall('pw1', [0, 3000], [4000, 3000])],
       openings: [makeOpening('po1', 'pw1'), makeOpening('po2', 'w1', { offset: 1000 })],
       units: [
-        { id: 'u1', name: 'A', color: '#2563eb', entranceOpeningId: 'po1' },
-        { id: 'u2', name: 'B', color: '#db2777', entranceOpeningId: 'o2' },
+        { id: 'u1', name: 'A', color: '#2563eb', entranceOpeningIds: ['po1'] },
+        { id: 'u2', name: 'B', color: '#db2777', entranceOpeningIds: ['o2'] },
       ],
       rooms: [
         makeRoom('r1', square, { unitId: 'u1' }),
@@ -81,8 +81,8 @@ describe('addVariant', () => {
       openings: [makeOpening('n2', 'n1'), makeOpening('n3', 'w1', { offset: 1000 })],
       units: [
         // The entrance follows the copied door; a base door stays the same.
-        { id: 'n4', name: 'A', color: '#2563eb', entranceOpeningId: 'n2' },
-        { id: 'n5', name: 'B', color: '#db2777', entranceOpeningId: 'o2' },
+        { id: 'n4', name: 'A', color: '#2563eb', entranceOpeningIds: ['n2'] },
+        { id: 'n5', name: 'B', color: '#db2777', entranceOpeningIds: ['o2'] },
       ],
       rooms: [
         makeRoom('n6', square, { unitId: 'n4' }),

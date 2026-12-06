@@ -31,11 +31,21 @@ import {
   type Variant,
   type Wall,
 } from '../model/types'
-import { addUnit, nextUnitName, UNIT_COLORS, updateUnit, type UnitPatch } from '../model/units'
+import {
+  addUnit,
+  clearEntrances,
+  nextUnitName,
+  UNIT_COLORS,
+  updateUnit,
+  type UnitPatch,
+} from '../model/units'
 import { deleteVariant, renameVariant } from '../model/variants'
 import { wallLength } from '../model/wallMath'
 import { applyHeightToAllWalls, deleteElements, updateWalls, type WallPatch } from '../model/walls'
 import { useEditor } from '../store/editorStore'
+import { DeleteButton, NumberField, Swatch, TextField } from './fields'
+import { FurnitureLibrary } from './FurnitureLibrary'
+import { FurnitureSection } from './FurnitureSection'
 
 const apply = (op: (p: Project) => ModelResult): boolean => useEditor.getState().apply(op)
 
@@ -55,131 +65,6 @@ const ROOM_PRESETS = [
 
 /** The apartment choice when the selected rooms differ. No id is "*" (nanoid alphabet). */
 const MIXED = '*'
-
-interface NumberFieldProps {
-  label: string
-  values: readonly number[]
-  allowZero?: boolean
-  suggestions?: readonly number[]
-  onCommit(value: number): void
-}
-
-/** A whole-number field for one or more items. Differing values show as an empty "Mixed" field. */
-function NumberField({
-  label,
-  values,
-  allowZero = false,
-  suggestions,
-  onCommit,
-}: NumberFieldProps) {
-  const { t } = useTranslation()
-  const listId = useId()
-  const shared = values.every((v) => v === values[0]) ? values[0] : undefined
-  const display = shared === undefined ? '' : String(shared)
-
-  const commit = (input: HTMLInputElement) => {
-    const raw = input.value.trim()
-    if (raw === '' || raw === display) return
-    const value = Number(raw)
-    if (!Number.isInteger(value) || value < 0 || (value === 0 && !allowZero)) {
-      useEditor.getState().showMessage({ key: 'errors.invalidValue', tone: 'error' })
-      input.value = display
-      return
-    }
-    onCommit(value)
-  }
-
-  return (
-    <label className="field">
-      {label}
-      <input
-        key={display}
-        inputMode="numeric"
-        defaultValue={display}
-        list={suggestions ? listId : undefined}
-        placeholder={shared === undefined ? t('props.mixed') : undefined}
-        onBlur={(e) => commit(e.currentTarget)}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') commit(e.currentTarget)
-        }}
-      />
-      {suggestions && (
-        <datalist id={listId}>
-          {suggestions.map((s) => (
-            <option key={s} value={s} />
-          ))}
-        </datalist>
-      )}
-    </label>
-  )
-}
-
-interface TextFieldProps {
-  label: string
-  value: string
-  suggestions?: readonly string[]
-  onCommit(value: string): void
-}
-
-/** A name field that saves on Enter or when it loses focus. An empty name restores the old one. */
-function TextField({ label, value, suggestions, onCommit }: TextFieldProps) {
-  const listId = useId()
-
-  const commit = (input: HTMLInputElement) => {
-    const next = input.value.trim()
-    if (next === '' || next === value) {
-      input.value = value
-      return
-    }
-    onCommit(next)
-  }
-
-  return (
-    <label className="field">
-      {label}
-      <input
-        key={value}
-        defaultValue={value}
-        list={suggestions ? listId : undefined}
-        onBlur={(e) => commit(e.currentTarget)}
-        onKeyDown={(e) => {
-          // Blurring saves, so Enter and leaving the field share one path and save only once.
-          if (e.key === 'Enter') e.currentTarget.blur()
-        }}
-      />
-      {suggestions && (
-        <datalist id={listId}>
-          {suggestions.map((s) => (
-            <option key={s} value={s} />
-          ))}
-        </datalist>
-      )}
-    </label>
-  )
-}
-
-function DeleteButton({ ids }: { ids: readonly string[] }) {
-  const { t } = useTranslation()
-  return (
-    <button
-      className="danger"
-      onClick={() => {
-        if (apply((p) => deleteElements(p, ids))) useEditor.getState().setSelection([])
-      }}
-    >
-      {t('props.delete')}
-    </button>
-  )
-}
-
-/** A colour sample. SVG fill is an attribute, not an inline style, so the CSP allows it. */
-function Swatch({ color }: { color: string }) {
-  return (
-    <svg className="swatch" viewBox="0 0 16 16" aria-hidden="true">
-      <rect width="16" height="16" rx="3" fill={color} />
-    </svg>
-  )
-}
 
 function WallSection({ walls }: { walls: Wall[] }) {
   const { t } = useTranslation()
@@ -333,6 +218,21 @@ function ProjectSection({ project }: { project: Project }) {
         <button onClick={() => apply((p) => applyHeightToAllWalls(p, p.defaultWallHeight))}>
           {t('props.applyAll')}
         </button>
+        <NumberField
+          label={t('props.defaultDoorWidth')}
+          values={[project.defaultDoorWidth]}
+          suggestions={DOOR_WIDTH_PRESETS}
+          onCommit={(defaultDoorWidth) =>
+            apply((p) => updateProjectSettings(p, { defaultDoorWidth }))
+          }
+        />
+        <NumberField
+          label={t('props.defaultWindowWidth')}
+          values={[project.defaultWindowWidth]}
+          onCommit={(defaultWindowWidth) =>
+            apply((p) => updateProjectSettings(p, { defaultWindowWidth }))
+          }
+        />
       </section>
       <section className="props-section">
         <h3>{t('props.scan')}</h3>
@@ -520,12 +420,11 @@ function UnitSection({ plan, unit }: { plan: Variant; unit: Unit }) {
   const update = (patch: UnitPatch) => apply((p) => updateUnit(p, plan.id, unit.id, patch))
   const summary = summarizeVariant(plan).units.find((s) => s.unit.id === unit.id)
   const project = useEditor((s) => s.history?.present)
-  // The stored entrance may be demolished in this plan; it counts as set only while it stands.
-  const entranceStands =
-    !!project &&
-    resolvePlan(project, variantLayer(plan.id)).openings.some(
-      (o) => o.id === unit.entranceOpeningId,
-    )
+  // Stored entrances may be demolished in this plan; only standing doors count.
+  const standing = project
+    ? new Set(resolvePlan(project, variantLayer(plan.id)).openings.map((o) => o.id))
+    : new Set<string>()
+  const entrances = (unit.entranceOpeningIds ?? []).filter((id) => standing.has(id)).length
 
   const assignRooms = () => {
     const editor = useEditor.getState()
@@ -569,13 +468,13 @@ function UnitSection({ plan, unit }: { plan: Variant; unit: Unit }) {
         </div>
       )}
       <div className="field">
-        {t('props.entrance')}
+        {t('props.entrances')}
         <span className="muted">
-          {entranceStands ? t('props.entranceSet') : t('props.entranceNone')}
+          {entrances > 0 ? t('props.entranceCount', { count: entrances }) : t('props.entranceNone')}
         </span>
-        {entranceStands && (
-          <button onClick={() => update({ entranceOpeningId: null })}>
-            {t('props.clearEntrance')}
+        {entrances > 0 && (
+          <button onClick={() => apply((p) => clearEntrances(p, plan.id, unit.id))}>
+            {t('props.clearEntrances')}
           </button>
         )}
       </div>
@@ -592,6 +491,7 @@ export function PropertiesPanel() {
   const project = useEditor((s) => s.history?.present)
   const selection = useEditor((s) => s.selection)
   const layer = useEditor((s) => s.layer)
+  const tool = useEditor((s) => s.tool)
   if (!project) return null
 
   const plan = layer.kind === 'variant' ? findVariant(project, layer.variantId) : undefined
@@ -602,7 +502,8 @@ export function PropertiesPanel() {
   const openings = own.openings.filter((o) => picked.has(o.id))
   const rooms = plan ? plan.rooms.filter((r) => picked.has(r.id)) : []
   const units = plan ? plan.units.filter((u) => picked.has(u.id)) : []
-  const items = [...walls, ...openings, ...rooms, ...units]
+  const furniture = plan ? plan.furniture.filter((f) => picked.has(f.id)) : []
+  const items = [...walls, ...openings, ...rooms, ...units, ...furniture]
   const only = (list: readonly unknown[]) => list.length > 0 && list.length === items.length
 
   const view =
@@ -616,9 +517,26 @@ export function PropertiesPanel() {
           ? 'openings'
           : only(rooms)
             ? 'rooms'
-            : items.length === 1 && units.length === 1
-              ? 'unit'
-              : 'mixed'
+            : only(furniture)
+              ? 'furniture'
+              : items.length === 1 && units.length === 1
+                ? 'unit'
+                : 'mixed'
+
+  const furnitureSection = view === 'furniture' && plan && (
+    <FurnitureSection key={furniture.map((f) => f.id).join()} plan={plan} items={furniture} />
+  )
+
+  // With the Furniture tool the library fills the panel; a placed item's properties follow it.
+  if (plan && tool === 'furniture') {
+    return (
+      <aside className="properties" aria-label={t('props.title')}>
+        <h2>{t('props.title')}</h2>
+        <FurnitureLibrary />
+        {furnitureSection}
+      </aside>
+    )
+  }
 
   return (
     <aside className="properties" aria-label={t('props.title')}>
@@ -636,6 +554,7 @@ export function PropertiesPanel() {
         <RoomSection key={rooms.map((r) => r.id).join()} plan={plan} rooms={rooms} />
       )}
       {view === 'unit' && plan && <UnitSection key={units[0].id} plan={plan} unit={units[0]} />}
+      {furnitureSection}
       {view === 'mixed' && (
         <section className="props-section">
           <h3>{t('props.items', { count: items.length })}</h3>

@@ -41,6 +41,7 @@ export function OpeningLayer({
   demolished,
   selected,
   entrances,
+  wallsHidden = false,
 }: {
   /** Every wall an opening may sit on, standing or demolished. */
   walls: readonly Wall[]
@@ -51,10 +52,12 @@ export function OpeningLayer({
   selected: ReadonlySet<string>
   /** Opening id → colour of the apartment whose entrance it is. */
   entrances: ReadonlyMap<string, string>
+  /** The walls are not drawn: gaps get no fill, so the scan under them shows. */
+  wallsHidden?: boolean
 }) {
   const wallsById = new Map(walls.map((w) => [w.id, w]))
   return (
-    <g className="openings">
+    <g className={wallsHidden ? 'openings openings--walls-hidden' : 'openings'}>
       {openings.map((opening) => {
         const wall = wallsById.get(opening.wallId)
         if (!wall) return null

@@ -26,3 +26,6 @@ export const INITIAL_BACKDROP_WIDTH_MM: Mm = 20_000
 export const DEFAULT_BACKDROP_OPACITY = 0.6
 
 export const HISTORY_LIMIT = 200
+
+/** Resizing furniture with its handles stops at this width or depth. */
+export const MIN_FURNITURE_SIZE: Mm = 100

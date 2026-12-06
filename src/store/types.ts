@@ -13,6 +13,7 @@ export type ToolId =
   | 'demolish'
   | 'room'
   | 'apartment'
+  | 'furniture'
 
 /** Tools offered in the Structure tab, in toolbar order. */
 export const BASE_TOOLS: readonly ToolId[] = [
@@ -37,6 +38,7 @@ export const VARIANT_TOOLS: readonly ToolId[] = [
   'demolish',
   'room',
   'apartment',
+  'furniture',
 ]
 
 export function toolsForLayer(layer: LayerRef): readonly ToolId[] {
@@ -61,6 +63,9 @@ export interface Message extends TextRef {
 }
 
 export type Dialog =
-  { kind: 'upload' } | { kind: 'calibrate'; p1: Point; p2: Point } | { kind: 'newVariant' }
+  | { kind: 'upload' }
+  | { kind: 'calibrate'; p1: Point; p2: Point }
+  | { kind: 'newVariant' }
+  | { kind: 'export' }
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'

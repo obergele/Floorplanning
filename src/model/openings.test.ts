@@ -8,6 +8,7 @@ import {
   moveOpening,
   updateOpenings,
 } from './openings'
+import { updateProjectSettings } from './project'
 import { makeOpening, makeProject, makeWall, PLAN_ID, unwrap, withPlan } from './testing'
 
 const wall = makeWall('w1', [0, 0], [4000, 0])
@@ -67,6 +68,23 @@ describe('addOpening', () => {
       ok: false,
       error: 'unknownElement',
     })
+  })
+
+  it("gives new doors and windows the project's default widths", () => {
+    const narrow = unwrap(
+      updateProjectSettings(makeProject({ walls: [makeWall('w1', [0, 0], [6000, 0])] }), {
+        defaultDoorWidth: 800,
+        defaultWindowWidth: 1500,
+      }),
+    )
+    const withDoor = unwrap(addOpening(narrow, 'w1', 'door', 1000, () => 'd1'))
+    const withWindow = unwrap(addOpening(withDoor, 'w1', 'window', 4000, () => 'win1'))
+    expect(withWindow.base.openings.map((o) => [o.id, o.width])).toEqual([
+      ['d1', 800],
+      ['win1', 1500],
+    ])
+    // Height and sill keep their built-in defaults.
+    expect(withWindow.base.openings[1]).toMatchObject({ height: 1200, sill: 900 })
   })
 })
 

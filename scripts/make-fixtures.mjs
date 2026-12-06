@@ -116,7 +116,7 @@ mkdirSync(OUT, { recursive: true })
 writeFileSync(new URL('synthetic-plan.png', OUT), encodePng())
 writeFileSync(new URL('synthetic-plan.pdf', OUT), encodePdf([page1, page2]))
 writeFileSync(new URL('corrupt.pdf', OUT), 'This is not a PDF file.\n')
-// ---------- many-walls.floorplan (spec §13 performance target: 500 walls, no scan) ----------
+// ---------- many-walls.floorplan (spec §13 performance target: 500 walls, 300 furniture items, no scan) ----------
 function manyWallsProject() {
   const walls = []
   for (let i = 0; i < 250; i++) {
@@ -126,11 +126,37 @@ function manyWallsProject() {
     walls.push({ id: `h${i}`, a: { x, y }, b: { x: x + 3500, y }, ...wall })
     walls.push({ id: `v${i}`, a: { x, y }, b: { x, y: y + 3500 }, ...wall })
   }
+  // 300 furniture items for the spec §13 target, two per grid cell in the first 50 cells.
+  const catalogIds = [
+    'singleBed',
+    'sofa',
+    'diningTable',
+    'chair',
+    'stove',
+    'toilet',
+    'bathtub',
+    'box',
+  ]
+  const furniture = []
+  for (let i = 0; i < 300; i++) {
+    const cell = i % 250
+    furniture.push({
+      id: `f${i}`,
+      catalogId: catalogIds[i % catalogIds.length],
+      position: {
+        x: (cell % 25) * 4000 + (i < 250 ? 1200 : 2600),
+        y: Math.floor(cell / 25) * 4000 + 1750,
+      },
+      rotationDeg: (i % 4) * 90,
+      width: 800,
+      depth: 600,
+    })
+  }
   const now = '2026-01-01T00:00:00.000Z'
   return {
     schemaVersion: 1,
     id: 'fixture-many-walls',
-    name: 'Performance check (500 walls)',
+    name: 'Performance check (500 walls, 300 furniture items)',
     createdAt: now,
     updatedAt: now,
     northAngle: 0,
@@ -146,7 +172,7 @@ function manyWallsProject() {
         openings: [],
         units: [],
         rooms: [],
-        furniture: [],
+        furniture,
       },
     ],
   }
