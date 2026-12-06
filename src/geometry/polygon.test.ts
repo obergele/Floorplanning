@@ -71,20 +71,24 @@ describe('polygonArea', () => {
   })
 
   it('is unchanged by turning the outline by any angle', () => {
-    const smallCoord = fc.integer({ min: -1000, max: 1000 })
-    const smallPoint = fc.record({ x: smallCoord, y: smallCoord })
     fc.assert(
       fc.property(
-        fc.array(smallPoint, { minLength: 3, maxLength: 12 }),
-        smallPoint,
+        anyPolygon,
+        pt,
         fc.double({ min: 0, max: 360, maxExcluded: true, noNaN: true }),
         (points, center, degrees) => {
           // Rotate the unrounded points, so only floating-point error remains.
           const turned = points.map((p) => rotateAround(p, center, degrees))
-          const original = polygonArea(points)
-          expect(Math.abs(polygonArea(turned) - original)).toBeLessThanOrEqual(
-            1e-9 * Math.max(1, original),
+          // Each shoelace term multiplies two coordinates, so its rounding error grows with the
+          // square of the largest coordinate, and every corner adds a term. A bound relative to
+          // the area fails for nearly collinear outlines, whose area is tiny but whose terms are
+          // not. 1e-12 is thousands of times the double-precision error per term.
+          const extent = Math.max(
+            1,
+            ...[...points, ...turned, center].flatMap((p) => [Math.abs(p.x), Math.abs(p.y)]),
           )
+          const tolerance = 1e-12 * extent ** 2 * points.length
+          expect(Math.abs(polygonArea(turned) - polygonArea(points))).toBeLessThanOrEqual(tolerance)
         },
       ),
     )
