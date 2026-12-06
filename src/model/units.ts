@@ -99,8 +99,8 @@ export function toggleRoomInUnit(
 }
 
 /**
- * Default name for a new apartment: the first "Apartment A", "Apartment B", � (AA after Z) that
- * no apartment of the plan uses yet.
+ * Default name for a new apartment: the first "Apartment A", "Apartment B", ... (then AA after Z)
+ * that no apartment of the plan uses yet.
  */
 export function nextUnitName(
   variant: Variant,
