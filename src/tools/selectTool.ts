@@ -3,12 +3,12 @@ import { boxCorners } from '../geometry/orientedBox'
 import type { SnapGuide } from '../geometry/snap'
 import { add, distance, dot, lerp, pointsEqual, sub, type Point } from '../geometry/vec'
 import { MIN_FURNITURE_SIZE } from '../model/defaults'
+import { dragWall, furthestShift, wallDrag } from '../model/dragWall'
 import { findFurnitureAt, furnitureBox, moveFurniture, updateFurniture } from '../model/furniture'
 import { findStandingWall, layerStructure, resolvePlan } from '../model/layers'
 import { hitTestOpening, moveOpening, openingSegment } from '../model/openings'
 import type { ModelResult } from '../model/result'
 import { findRoomAt, moveRoomCorner } from '../model/rooms'
-import { slideRange, slideWall, type SlideRange } from '../model/slideWall'
 import type { FurnitureItem, Project, Room } from '../model/types'
 import { alongWall } from '../model/wallMath'
 import { moveWallEndpoint } from '../model/walls'
@@ -72,11 +72,11 @@ type SelectState =
       from: Point
       op: Op | null
     }
-  /** Sliding a dividing wall (decision 16); `shift` is along `range.normal`. */
+  /** Dragging an inner wall sideways (drag-inner-walls design); `shift` is along `normal`. */
   | {
-      mode: 'slideWall'
+      mode: 'dragWall'
       wallId: string
-      range: SlideRange
+      normal: Point
       from: Point
       shift: number
       moved: boolean
@@ -90,8 +90,8 @@ function toggle(selection: readonly string[], id: string, additive: boolean): st
 /**
  * What the select tool can pick in the active tab. In the Structure tab: every base wall and
  * opening. In a plan: the plan's own walls and standing openings, its rooms, and its furniture;
- * the base is locked there and only the Demolish tool changes it. Hidden walls are never picked,
- * dragged, or slid.
+ * the base is locked there and only the Demolish tool changes it. Hidden walls are never picked
+ * or dragged.
  */
 function selectable(ctx: ToolContext) {
   const plan = resolvePlan(ctx.project, ctx.layer)
@@ -177,13 +177,13 @@ export function createSelectTool(): Tool {
       const hit = opening ?? hitTestWall(e.point, walls, tolerance)
       if (hit) {
         ctx.setSelection(toggle(ctx.selection, hit.id, e.shiftKey))
-        const range = opening || e.shiftKey ? null : slideRange(ctx.project, ctx.layer, hit.id)
+        const drag = opening || e.shiftKey ? null : wallDrag(ctx.project, ctx.layer, hit.id)
         if (opening) state = { mode: 'opening', id: opening.id, along: 0, moved: false }
-        else if (range) {
+        else if (drag) {
           state = {
-            mode: 'slideWall',
+            mode: 'dragWall',
             wallId: hit.id,
-            range,
+            normal: drag.normal,
             from: e.point,
             shift: 0,
             moved: false,
@@ -245,12 +245,15 @@ export function createSelectTool(): Tool {
         ctx.preview((p) => moveOpening(p, s.id, along, layer))
       } else if (s.mode === 'box') {
         state = { ...s, to: e.point }
-      } else if (s.mode === 'slideWall') {
+      } else if (s.mode === 'dragWall') {
         if (!s.moved && distance(e.point, s.from) <= pxToModel(DRAG_START_PX, ctx.zoom)) return
-        const { min, max, normal } = s.range
-        const shift = Math.min(max, Math.max(min, dot(sub(e.point, s.from), normal)))
+        // Past a limit the wall waits at the limit rather than jumping back.
+        const target = Math.round(dot(sub(e.point, s.from), s.normal))
+        const shift = furthestShift(ctx.project, layer, s.wallId, s.shift, target)
+        // The preview already shows this shift.
+        if (s.moved && shift === s.shift) return
         state = { ...s, shift, moved: true }
-        ctx.preview((p) => slideWall(p, layer, s.wallId, shift))
+        ctx.preview((p) => dragWall(p, layer, s.wallId, shift))
       } else if (s.mode === 'moveFurniture') {
         if (!s.op && distance(e.point, s.from) <= pxToModel(DRAG_START_PX, ctx.zoom)) return
         const { variantId, item, ids } = s
@@ -313,10 +316,10 @@ export function createSelectTool(): Tool {
       } else if (s.mode === 'opening' && s.moved) {
         ctx.preview(null)
         ctx.apply((p) => moveOpening(p, s.id, s.along, layer))
-      } else if (s.mode === 'slideWall' && s.moved) {
+      } else if (s.mode === 'dragWall' && s.moved) {
         ctx.preview(null)
-        // A drag along the wall, or one clamped to no shift, changes nothing: no undo step.
-        if (s.shift !== 0) ctx.apply((p) => slideWall(p, layer, s.wallId, s.shift))
+        // A drag along the wall, or one held at no shift, changes nothing: no undo step.
+        if (s.shift !== 0) ctx.apply((p) => dragWall(p, layer, s.wallId, s.shift))
       } else if (
         s.mode === 'moveFurniture' ||
         s.mode === 'turnFurniture' ||
@@ -367,7 +370,7 @@ export function createSelectTool(): Tool {
 
     overlay(ctx) {
       const shapes: OverlayShape[] =
-        state.mode === 'slideWall'
+        state.mode === 'dragWall'
           ? []
           : selectedWalls(ctx).flatMap((w): OverlayShape[] => [
               { kind: 'handle', at: w.a },
@@ -397,7 +400,7 @@ export function createSelectTool(): Tool {
     hint(ctx) {
       if (state.mode === 'endpoint') return { key: 'hints.dragEndpoint' }
       if (state.mode === 'corner') return { key: 'hints.dragCorner' }
-      if (state.mode === 'slideWall' && state.moved) return { key: 'hints.slideWall' }
+      if (state.mode === 'dragWall' && state.moved) return { key: 'hints.dragWall' }
       if (state.mode === 'moveFurniture' && state.op) return { key: 'hints.dragFurniture' }
       if (state.mode === 'turnFurniture') return { key: 'hints.rotateFurniture' }
       if (state.mode === 'resizeFurniture') return { key: 'hints.resizeFurniture' }

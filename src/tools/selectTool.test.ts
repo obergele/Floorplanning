@@ -457,17 +457,53 @@ function dividedBox(options: TestContextOptions = {}) {
 
 const p1 = (state: TestToolState) => state.project.base.walls.find((w) => w.id === 'p1')
 
-describe('select tool sliding a dividing wall', () => {
+describe('select tool dragging an inner wall', () => {
   it('slides the partition sideways, and the rooms on both sides follow', () => {
     const { ctx, state, tool } = dividedBox()
     tool.pointerDown(at(2000, 500), ctx)
     tool.pointerMove(at(2400, 450), ctx)
-    expect(tool.hint(ctx)).toEqual({ key: 'hints.slideWall' })
+    expect(tool.hint(ctx)).toEqual({ key: 'hints.dragWall' })
     tool.pointerUp(at(2400, 450), ctx)
     expect(p1(state)).toMatchObject({ a: { x: 2400, y: 0 }, b: { x: 2400, y: 3000 } })
     expect(state.project.variants[0].rooms[0].polygon[1]).toEqual({ x: 2350, y: 50 })
     expect(state.project.variants[0].rooms[1].polygon[0]).toEqual({ x: 2450, y: 50 })
     expect(state.selection).toEqual(['p1'])
+  })
+
+  it('waits at a limit while the pointer goes on, and follows it back', () => {
+    const { ctx, state, tool } = dividedBox()
+    tool.pointerDown(at(2000, 500), ctx)
+    // The room right of p1 would be squeezed to nothing at x = 3900.
+    tool.pointerMove(at(6000, 500), ctx)
+    expect(state.preview?.base.walls.find((w) => w.id === 'p1')).toMatchObject({
+      a: { x: 3899, y: 0 },
+    })
+    tool.pointerMove(at(9000, 500), ctx)
+    expect(state.preview?.base.walls.find((w) => w.id === 'p1')).toMatchObject({
+      a: { x: 3899, y: 0 },
+    })
+    tool.pointerMove(at(2400, 500), ctx)
+    tool.pointerUp(at(2400, 500), ctx)
+    expect(p1(state)).toMatchObject({ a: { x: 2400, y: 0 }, b: { x: 2400, y: 3000 } })
+  })
+
+  it('stretches a wall attached to the dragged one', () => {
+    const { ctx, state, tool } = dividedBox()
+    state.project = {
+      ...state.project,
+      base: {
+        ...state.project.base,
+        walls: [...state.project.base.walls, makeWall('q1', [2000, 1500], [4000, 1500])],
+      },
+    }
+    tool.pointerDown(at(2000, 500), ctx)
+    tool.pointerMove(at(1600, 500), ctx)
+    tool.pointerUp(at(1600, 500), ctx)
+    expect(p1(state)).toMatchObject({ a: { x: 1600, y: 0 } })
+    expect(state.project.base.walls.find((w) => w.id === 'q1')).toMatchObject({
+      a: { x: 1600, y: 1500 },
+      b: { x: 4000, y: 1500 },
+    })
   })
 
   it('does not move the wall on a click, or on a drag along it', () => {

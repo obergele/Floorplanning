@@ -161,8 +161,8 @@ export const fi: Messages = {
       'Seinän lähellä kaluste kääntyy selkä seinää vasten. Pidä Alt pohjassa sijoittaaksesi sen vapaasti.',
     rotateFurniture: 'Kääntyy 15° välein. Pidä Alt pohjassa kääntääksesi vapaasti.',
     resizeFurniture: 'Muuta kokoa vetämällä. Vastakkainen sivu pysyy paikallaan.',
-    slideWall:
-      'Liu’uta seinää vetämällä sen päiden seiniä pitkin. Molempien puolten huoneet seuraavat sitä.',
+    dragWall:
+      'Siirrä seinää sivusuunnassa vetämällä. Siihen liittyvät seinät venyvät, ja viereiset huoneet seuraavat.',
     compare:
       'Kaksi suunnitelmaa vierekkäin. Siirrä molempia näkymiä vetämällä. Lopeta vertailu painamalla Esc.',
   },
@@ -199,6 +199,7 @@ export const fi: Messages = {
     invalidRoom: 'Huoneessa on oltava vähintään kolme kulmaa, eikä sen reuna saa leikata itseään.',
     lastVariant: 'Projektissa on oltava vähintään yksi suunnitelma.',
     notADoor: 'Vain ovi voi olla sisäänkäynti.',
+    wallBlocked: 'Seinää ei voi siirtää niin pitkälle.',
     exportFailed: 'Tiedostoa ei voitu tehdä. Yritä uudelleen tai valitse pienempi tarkkuus.',
   },
   upload: {
