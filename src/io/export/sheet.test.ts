@@ -2,7 +2,15 @@ import { describe, expect, it } from 'vitest'
 import i18n from '../../i18n'
 import { setBackdrop } from '../../model/backdrop'
 import { sequentialIds } from '../../model/ids'
-import { makeProject, makeRoom, makeWall, PLAN_ID, unwrap, withPlan } from '../../model/testing'
+import {
+  makeOpening,
+  makeProject,
+  makeRoom,
+  makeWall,
+  PLAN_ID,
+  unwrap,
+  withPlan,
+} from '../../model/testing'
 import type { Project } from '../../model/types'
 import { addVariant } from '../../model/variants'
 import {
@@ -133,6 +141,33 @@ describe('layoutSheet for a PDF', () => {
     expect(findAll(placed[0], (n) => n.attrs['data-plan'] === PLAN_ID)).toHaveLength(1)
   })
 
+  it('keeps the leaf of a door swinging out of the building inside the drawing area at "fit"', () => {
+    const plain = project()
+    const doored: Project = {
+      ...plain,
+      base: { ...plain.base, openings: [makeOpening('d1', 'w1', { offset: 1000 })] },
+    }
+    const sheet = sheetOf(layoutSheet(doored, request()))
+    const [placed] = findAll(sheet.svg, (n) => String(n.attrs.transform ?? '').includes('scale('))
+    const match = /^translate\((\S+) (\S+)\) scale\((\S+)\)$/.exec(String(placed.attrs.transform))
+    if (!match) throw new Error('Expected a placed drawing')
+    const [tx, ty, k] = match.slice(1).map(Number)
+    const [door] = ofKind(placed, 'opening')
+    const [leaf] = findAll(door, (n) => n.tag === 'line')
+    const ends = [
+      [leaf.attrs.x1, leaf.attrs.y1],
+      [leaf.attrs.x2, leaf.attrs.y2],
+    ].map(([x, y]) => ({ x: tx + Number(x) * k, y: ty + Number(y) * k }))
+    // The leaf ends 900 mm above the top wall. The drawing area is x 10–287 and y 18–158.
+    expect(Math.min(...ends.map((p) => p.y))).toBeLessThan(ty)
+    for (const end of ends) {
+      expect(end.x).toBeGreaterThanOrEqual(10)
+      expect(end.x).toBeLessThanOrEqual(287)
+      expect(end.y).toBeGreaterThanOrEqual(18)
+      expect(end.y).toBeLessThanOrEqual(158)
+    }
+  })
+
   it('says when the plan does not fit at the chosen scale', () => {
     const two = withCopy(project())
     const compare = (paper: 'a4' | 'a3') =>
@@ -167,6 +202,16 @@ describe('layoutSheet for a PDF', () => {
     const [arrow] = ofKind(title, 'north-arrow')
     expect(String(arrow.attrs.transform)).toMatch(/rotate\(90\)$/)
     expect(textOf(arrow)).toBe('N')
+  })
+
+  it('keeps the scale bar within 40 mm for a drawing about a metre across', () => {
+    const tiny = makeProject({ walls: [makeWall('w1', [0, 0], [1000, 0])] })
+    // 1000 × 100 mm fits at 1:4, where even a 500 mm bar would be 125 mm long.
+    const sheet = sheetOf(layoutSheet(tiny, request()))
+    expect(sheet.denominator).toBe(4)
+    const [bar] = ofKind(sheet.svg, 'scale-bar')
+    expect(bar.attrs['data-length']).toBe(100)
+    expect(Number(bar.attrs['data-length']) / sheet.denominator).toBeLessThanOrEqual(40)
   })
 
   it('lists each apartment with its area, then the total, in the legend', () => {

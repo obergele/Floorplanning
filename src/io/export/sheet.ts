@@ -60,7 +60,7 @@ export const SHEET = {
   pngMinColumn: 70,
 } as const
 
-const SCALE_BAR_LENGTHS = [500, 1000, 2000, 5000, 10_000, 20_000, 50_000, 100_000]
+const SCALE_BAR_LENGTHS = [100, 200, 500, 1000, 2000, 5000, 10_000, 20_000, 50_000, 100_000]
 
 /** The scale bar's length in plan millimetres: the longest round length at most 40 mm on paper. */
 export function scaleBarLength(denominator: number): number {

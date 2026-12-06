@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { setBackdrop } from '../../model/backdrop'
-import { makeFurniture, makeProject, makeWall, PLAN_ID, withPlan } from '../../model/testing'
+import {
+  makeFurniture,
+  makeOpening,
+  makeProject,
+  makeWall,
+  PLAN_ID,
+  withPlan,
+} from '../../model/testing'
 import { exportBounds } from './bounds'
 
 describe('exportBounds', () => {
@@ -17,6 +24,32 @@ describe('exportBounds', () => {
       minY: -50,
       maxX: 4050,
       maxY: 6000,
+    })
+  })
+
+  it('leaves room for the leaves and swings of standing and demolished doors', () => {
+    const exterior = { kind: 'exterior' as const, thickness: 300 }
+    const project = withPlan(
+      makeProject({
+        walls: [
+          makeWall('w1', [0, 0], [9000, 0], exterior),
+          makeWall('w2', [9000, 0], [9000, 5000], exterior),
+          makeWall('w3', [9000, 5000], [0, 5000], exterior),
+          makeWall('w4', [0, 5000], [0, 0], exterior),
+        ],
+        openings: [
+          makeOpening('d1', 'w1', { offset: 1000 }),
+          makeOpening('d2', 'w3', { offset: 1000 }),
+        ],
+      }),
+      { demolishedBaseOpeningIds: ['d2'] },
+    )
+    // Both doors swing out of the box, 900 mm past the centre lines of the top and bottom walls.
+    expect(exportBounds(project, [PLAN_ID], false)).toEqual({
+      minX: -150,
+      minY: -900,
+      maxX: 9150,
+      maxY: 5900,
     })
   })
 

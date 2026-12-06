@@ -1,15 +1,28 @@
 import type { Rect } from '../../geometry/hitTest'
 import { boxCorners } from '../../geometry/orientedBox'
-import type { Point } from '../../geometry/vec'
+import { add, sub, type Point } from '../../geometry/vec'
 import { wallPolygon } from '../../geometry/wallShape'
 import { backdropCorners } from '../../model/backdrop'
 import { furnitureBox } from '../../model/furniture'
 import { resolvePlan, variantLayer } from '../../model/layers'
-import type { Project } from '../../model/types'
+import type { Opening, Project, Wall } from '../../model/types'
+import { openingShapes } from '../../render/openingGeometry'
 
 /**
- * The area exported plans cover: the footprints of their standing and demolished walls, their
- * rooms and furniture, and the scan if it is included. Null when there is nothing to draw.
+ * How far a door reaches out of its wall: the end of its leaf and the far corner of the square
+ * that holds its quarter arc. Windows and passages stay inside the wall.
+ */
+function swingCorners(wall: Wall | undefined, opening: Opening): Point[] {
+  if (!wall) return []
+  const { leaf, arc } = openingShapes(wall, opening)
+  if (!leaf || !arc) return []
+  return [leaf.to, add(arc.to, sub(leaf.to, leaf.from))]
+}
+
+/**
+ * The area exported plans cover: the footprints of their standing and demolished walls, the
+ * swings of the doors drawn on them, their rooms and furniture, and the scan if it is included.
+ * Null when there is nothing to draw.
  */
 export function exportBounds(
   project: Project,
@@ -21,6 +34,11 @@ export function exportBounds(
     const plan = resolvePlan(project, variantLayer(variantId))
     const walls = [...plan.walls, ...plan.demolishedWalls]
     for (const wall of walls) points.push(...wallPolygon(wall, walls))
+    // The openings drawPlan draws: standing ones on standing walls, demolished ones on any wall.
+    const standing = new Map(plan.walls.map((w) => [w.id, w]))
+    const anyWall = new Map(walls.map((w) => [w.id, w]))
+    for (const o of plan.openings) points.push(...swingCorners(standing.get(o.wallId), o))
+    for (const o of plan.demolishedOpenings) points.push(...swingCorners(anyWall.get(o.wallId), o))
     for (const room of plan.rooms) points.push(...room.polygon)
     for (const item of plan.furniture) points.push(...boxCorners(furnitureBox(item)))
   }
