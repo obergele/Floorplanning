@@ -2,6 +2,14 @@ import { closestPointOnSegment } from '../geometry/segment'
 import type { Point } from '../geometry/vec'
 import { OPENING_DEFAULTS } from './defaults'
 import type { IdGen } from './ids'
+import {
+  BASE_LAYER,
+  layerExists,
+  layerStructure,
+  resolvePlan,
+  withLayerStructure,
+  type LayerRef,
+} from './layers'
 import { fail, isNonNegativeInt, isPositiveInt, ok, type ModelResult } from './result'
 import type { Mm, Opening, OpeningKind, Project, Wall } from './types'
 import { pointAlongWall, wallLength } from './wallMath'
@@ -27,28 +35,42 @@ function centredOffset(along: number, width: number, len: number): number {
   return Math.max(0, Math.min(Math.round(along - width / 2), Math.floor(len - width)))
 }
 
-function replaceOpenings(project: Project, replacements: readonly Opening[]): Project {
-  const byId = new Map(replacements.map((o) => [o.id, o]))
-  return {
-    ...project,
-    base: { ...project.base, openings: project.base.openings.map((o) => byId.get(o.id) ?? o) },
-  }
+function withLayerOpenings(project: Project, layer: LayerRef, openings: Opening[]): Project {
+  return withLayerStructure(project, layer, { ...layerStructure(project, layer), openings })
 }
 
+function replaceOpenings(
+  project: Project,
+  layer: LayerRef,
+  replacements: readonly Opening[],
+): Project {
+  const byId = new Map(replacements.map((o) => [o.id, o]))
+  const own = layerStructure(project, layer).openings
+  return withLayerOpenings(
+    project,
+    layer,
+    own.map((o) => byId.get(o.id) ?? o),
+  )
+}
+
+/** Adds an opening to the layer. The wall must stand in the layer's plan. */
 export function addOpening(
   project: Project,
   wallId: string,
   kind: OpeningKind,
   along: Mm,
   newId: IdGen,
+  layer: LayerRef = BASE_LAYER,
 ): ModelResult {
-  const wall = findBaseWall(project, wallId)
+  if (!layerExists(project, layer)) return fail('unknownElement')
+  const plan = resolvePlan(project, layer)
+  const wall = plan.walls.find((w) => w.id === wallId)
   if (!wall) return fail('unknownElement')
   const len = wallLength(wall)
   const defaults = OPENING_DEFAULTS[kind]
   if (defaults.width > len) return fail('openingDoesNotFit')
   const offset = centredOffset(along, defaults.width, len)
-  if (overlaps(project.base.openings, wallId, offset, offset + defaults.width)) {
+  if (overlaps(plan.openings, wallId, offset, offset + defaults.width)) {
     return fail('openingOverlaps')
   }
   const opening: Opening = {
@@ -62,41 +84,52 @@ export function addOpening(
     hinge: 'a',
     swing: 'left',
   }
-  return ok({
-    ...project,
-    base: { ...project.base, openings: [...project.base.openings, opening] },
-  })
+  return ok(
+    withLayerOpenings(project, layer, [...layerStructure(project, layer).openings, opening]),
+  )
 }
 
-export function moveOpening(project: Project, openingId: string, along: Mm): ModelResult {
-  const opening = project.base.openings.find((o) => o.id === openingId)
-  const wall = opening && findBaseWall(project, opening.wallId)
-  if (!opening || !wall) return fail('unknownElement')
+/** Slides one of the layer's own openings along its wall. */
+export function moveOpening(
+  project: Project,
+  openingId: string,
+  along: Mm,
+  layer: LayerRef = BASE_LAYER,
+): ModelResult {
+  const opening = layerStructure(project, layer).openings.find((o) => o.id === openingId)
+  if (!opening) return fail('unknownElement')
+  const plan = resolvePlan(project, layer)
+  const wall = plan.walls.find((w) => w.id === opening.wallId)
+  if (!wall) return fail('unknownElement')
   const offset = centredOffset(along, opening.width, wallLength(wall))
-  if (overlaps(project.base.openings, wall.id, offset, offset + opening.width, opening.id)) {
+  if (overlaps(plan.openings, wall.id, offset, offset + opening.width, opening.id)) {
     return fail('openingOverlaps')
   }
-  return ok(replaceOpenings(project, [{ ...opening, offset }]))
+  return ok(replaceOpenings(project, layer, [{ ...opening, offset }]))
 }
 
 export type OpeningPatch = Partial<
   Pick<Opening, 'kind' | 'width' | 'height' | 'sill' | 'hinge' | 'swing'>
 >
 
+/** Updates the listed openings that belong to the layer; other ids are ignored. */
 export function updateOpenings(
   project: Project,
   ids: readonly string[],
   patch: OpeningPatch,
+  layer: LayerRef = BASE_LAYER,
 ): ModelResult {
   if (patch.width !== undefined && !isPositiveInt(patch.width)) return fail('invalidValue')
   if (patch.height !== undefined && !isPositiveInt(patch.height)) return fail('invalidValue')
   if (patch.sill !== undefined && !isNonNegativeInt(patch.sill)) return fail('invalidValue')
 
   const selected = new Set(ids)
+  const plan = resolvePlan(project, layer)
+  const walls = new Map(plan.walls.map((w) => [w.id, w]))
   const updated: Opening[] = []
-  for (const opening of project.base.openings) {
+  for (const opening of layerStructure(project, layer).openings) {
     if (!selected.has(opening.id)) continue
-    const wall = findBaseWall(project, opening.wallId)
+    const wall = walls.get(opening.wallId)
     if (!wall) return fail('unknownElement')
     const len = wallLength(wall)
     const kind = patch.kind ?? opening.kind
@@ -115,20 +148,19 @@ export function updateOpenings(
     })
   }
 
-  const next = replaceOpenings(project, updated)
+  const byId = new Map(updated.map((o) => [o.id, o]))
+  const standing = plan.openings.map((o) => byId.get(o.id) ?? o)
   for (const o of updated) {
-    if (overlaps(next.base.openings, o.wallId, o.offset, o.offset + o.width, o.id)) {
+    if (overlaps(standing, o.wallId, o.offset, o.offset + o.width, o.id)) {
       return fail('openingOverlaps')
     }
   }
-  return ok(next)
+  return ok(replaceOpenings(project, layer, updated))
 }
 
-/** After a wall gets shorter, pull its openings back so they stay on the wall. */
-export function clampOpeningOffsets(project: Project): Project {
-  const walls = new Map(project.base.walls.map((w) => [w.id, w]))
+function clampToWalls(openings: Opening[], walls: ReadonlyMap<string, Wall>): Opening[] {
   let changed = false
-  const openings = project.base.openings.map((o) => {
+  const clamped = openings.map((o) => {
     const wall = walls.get(o.wallId)
     if (!wall) return o
     const offset = Math.min(o.offset, Math.max(0, Math.floor(wallLength(wall) - o.width)))
@@ -136,7 +168,24 @@ export function clampOpeningOffsets(project: Project): Project {
     changed = true
     return { ...o, offset }
   })
-  return changed ? { ...project, base: { ...project.base, openings } } : project
+  return changed ? clamped : openings
+}
+
+/** After walls get shorter, pull openings back onto them: in the base and in every plan. */
+export function clampOpeningOffsets(project: Project): Project {
+  const baseWalls = new Map(project.base.walls.map((w) => [w.id, w]))
+  const baseOpenings = clampToWalls(project.base.openings, baseWalls)
+  let changed = baseOpenings !== project.base.openings
+  const variants = project.variants.map((v) => {
+    const walls = new Map(baseWalls)
+    for (const w of v.walls) walls.set(w.id, w)
+    const openings = clampToWalls(v.openings, walls)
+    if (openings === v.openings) return v
+    changed = true
+    return { ...v, openings }
+  })
+  if (!changed) return project
+  return { ...project, base: { ...project.base, openings: baseOpenings }, variants }
 }
 
 export function openingSegment(wall: Wall, opening: Opening): { start: Point; end: Point } {
@@ -146,11 +195,19 @@ export function openingSegment(wall: Wall, opening: Opening): { start: Point; en
   }
 }
 
-export function hitTestOpening(project: Project, p: Point, tolerance: number): Opening | null {
+/** The standing opening of the layer's plan under p. */
+export function hitTestOpening(
+  project: Project,
+  p: Point,
+  tolerance: number,
+  layer: LayerRef = BASE_LAYER,
+): Opening | null {
+  const plan = resolvePlan(project, layer)
+  const walls = new Map(plan.walls.map((w) => [w.id, w]))
   let best: Opening | null = null
   let bestDistance = Infinity
-  for (const opening of project.base.openings) {
-    const wall = findBaseWall(project, opening.wallId)
+  for (const opening of plan.openings) {
+    const wall = walls.get(opening.wallId)
     if (!wall) continue
     const { start, end } = openingSegment(wall, opening)
     const d = closestPointOnSegment(p, start, end).distance

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { sequentialIds } from './ids'
-import { makeOpening, makeProject, makeWall, unwrap } from './testing'
-import type { Project } from './types'
+import { variantLayer } from './layers'
+import { makeOpening, makeProject, makeRoom, makeWall, PLAN_ID, unwrap, withPlan } from './testing'
+import type { FurnitureItem, Project } from './types'
 import {
   addRectangle,
   addWall,
@@ -186,5 +187,121 @@ describe('applyHeightToAllWalls', () => {
 
   it('rejects invalid heights', () => {
     expect(applyHeightToAllWalls(corner(), 0)).toEqual({ ok: false, error: 'invalidValue' })
+  })
+})
+
+describe('walls in a plan', () => {
+  const plan = variantLayer(PLAN_ID)
+  const origin = { x: 0, y: 0 }
+
+  it('adds walls to the plan, not the base', () => {
+    const p = unwrap(
+      addWall(makeProject(), origin, { x: 1000, y: 0 }, spec, sequentialIds('pw'), plan),
+    )
+    expect(p.base.walls).toEqual([])
+    expect(p.variants[0].walls).toEqual([
+      { id: 'pw1', a: { x: 0, y: 0 }, b: { x: 1000, y: 0 }, ...spec },
+    ])
+  })
+
+  it('adds rectangles to the plan', () => {
+    const p = unwrap(
+      addRectangle(makeProject(), origin, { x: 4000, y: 3000 }, spec, sequentialIds('pw'), plan),
+    )
+    expect(p.base.walls).toEqual([])
+    expect(p.variants[0].walls.map((w) => w.id)).toEqual(['pw1', 'pw2', 'pw3', 'pw4'])
+  })
+
+  it('refuses unknown plans', () => {
+    const unknown = variantLayer('nope')
+    const far = { x: 1000, y: 1000 }
+    expect(addWall(makeProject(), origin, far, spec, sequentialIds(), unknown)).toEqual({
+      ok: false,
+      error: 'unknownElement',
+    })
+    expect(addRectangle(makeProject(), origin, far, spec, sequentialIds(), unknown)).toEqual({
+      ok: false,
+      error: 'unknownElement',
+    })
+  })
+
+  it("moves only the layer's own wall ends", () => {
+    const p0 = withPlan(corner(), { walls: [makeWall('pw', [1000, 0], [2000, 0])] })
+    const inPlan = unwrap(moveWallEndpoint(p0, { x: 1000, y: 0 }, { x: 1100, y: 0 }, plan))
+    expect(inPlan.variants[0].walls[0].a).toEqual({ x: 1100, y: 0 })
+    expect(inPlan.base).toBe(p0.base)
+    const inBase = unwrap(moveWallEndpoint(p0, { x: 1000, y: 0 }, { x: 1100, y: 0 }))
+    expect(inBase.base.walls[0].b).toEqual({ x: 1100, y: 0 })
+    expect(inBase.base.walls[1].a).toEqual({ x: 1100, y: 0 })
+    expect(inBase.variants[0].walls[0].a).toEqual({ x: 1000, y: 0 })
+  })
+
+  it('does not move base wall ends from a plan', () => {
+    expect(moveWallEndpoint(corner(), origin, { x: 10, y: 0 }, plan)).toEqual({
+      ok: false,
+      error: 'unknownElement',
+    })
+  })
+
+  it('keeps plan openings on plan walls that get shorter', () => {
+    const p0 = withPlan(makeProject(), {
+      walls: [makeWall('pw', [0, 0], [4000, 0])],
+      openings: [makeOpening('po', 'pw', { offset: 3000 })],
+    })
+    const moved = unwrap(moveWallEndpoint(p0, { x: 4000, y: 0 }, { x: 2000, y: 0 }, plan))
+    expect(moved.variants[0].openings[0].offset).toBe(1100)
+  })
+})
+
+describe('deleteElements in plans', () => {
+  const triangle: [number, number][] = [
+    [0, 0],
+    [1000, 0],
+    [1000, 1000],
+  ]
+  const sofa: FurnitureItem = {
+    id: 'f1',
+    catalogId: 'sofa',
+    position: { x: 0, y: 0 },
+    rotationDeg: 0,
+    width: 2000,
+    depth: 900,
+  }
+
+  it('removes plan openings whose wall is deleted', () => {
+    const p0 = withPlan(makeProject({ walls: [makeWall('w1', [0, 0], [4000, 0])] }), {
+      walls: [makeWall('pw', [0, 3000], [4000, 3000])],
+      openings: [
+        makeOpening('po1', 'pw'),
+        makeOpening('po2', 'w1'),
+        makeOpening('po3', 'w1', { offset: 2000 }),
+      ],
+    })
+    const withoutPlanWall = unwrap(deleteElements(p0, ['pw'])).variants[0]
+    expect(withoutPlanWall.walls).toEqual([])
+    expect(withoutPlanWall.openings.map((o) => o.id)).toEqual(['po2', 'po3'])
+    const withoutBaseWall = unwrap(deleteElements(p0, ['w1']))
+    expect(withoutBaseWall.base.walls).toEqual([])
+    expect(withoutBaseWall.variants[0].openings.map((o) => o.id)).toEqual(['po1'])
+  })
+
+  it('deletes rooms, apartments, and furniture, and unassigns rooms of deleted apartments', () => {
+    const p0 = withPlan(makeProject(), {
+      units: [
+        { id: 'u1', name: 'A', color: '#2563eb' },
+        { id: 'u2', name: 'B', color: '#db2777' },
+      ],
+      rooms: [
+        makeRoom('r1', triangle, { unitId: 'u1' }),
+        makeRoom('r2', triangle, { unitId: 'u2' }),
+        makeRoom('r3', triangle, { unitId: 'u2' }),
+      ],
+      furniture: [sofa, { ...sofa, id: 'f2' }],
+    })
+    const v = unwrap(deleteElements(p0, ['u1', 'r3', 'f1'])).variants[0]
+    expect(v.units).toEqual([{ id: 'u2', name: 'B', color: '#db2777' }])
+    expect(v.rooms).toEqual([makeRoom('r1', triangle), makeRoom('r2', triangle, { unitId: 'u2' })])
+    expect(Object.hasOwn(v.rooms[0], 'unitId')).toBe(false)
+    expect(v.furniture.map((f) => f.id)).toEqual(['f2'])
   })
 })

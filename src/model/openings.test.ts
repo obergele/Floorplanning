@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { sequentialIds } from './ids'
+import { variantLayer } from './layers'
 import {
   addOpening,
   clampOpeningOffsets,
@@ -7,7 +8,7 @@ import {
   moveOpening,
   updateOpenings,
 } from './openings'
-import { makeOpening, makeProject, makeWall, unwrap } from './testing'
+import { makeOpening, makeProject, makeWall, PLAN_ID, unwrap, withPlan } from './testing'
 
 const wall = makeWall('w1', [0, 0], [4000, 0])
 const withWall = () => makeProject({ walls: [wall] })
@@ -160,5 +161,124 @@ describe('hitTestOpening', () => {
     const p = withDoor(1550)
     expect(hitTestOpening(p, { x: 2000, y: 20 }, 10)?.id).toBe('o1')
     expect(hitTestOpening(p, { x: 500, y: 0 }, 10)).toBe(null)
+  })
+})
+
+describe('openings in a plan', () => {
+  const plan = variantLayer(PLAN_ID)
+  const planWall = makeWall('pw', [0, 3000], [4000, 3000])
+
+  it("adds an opening on a standing base wall to the plan's own openings", () => {
+    const p = unwrap(addOpening(withWall(), 'w1', 'door', 2000, sequentialIds('po'), plan))
+    expect(p.base.openings).toEqual([])
+    expect(p.variants[0].openings).toEqual([
+      {
+        id: 'po1',
+        wallId: 'w1',
+        kind: 'door',
+        offset: 1550,
+        width: 900,
+        height: 2100,
+        sill: 0,
+        hinge: 'a',
+        swing: 'left',
+      },
+    ])
+  })
+
+  it("adds an opening on one of the plan's own walls", () => {
+    const p0 = withPlan(withWall(), { walls: [planWall] })
+    const p = unwrap(addOpening(p0, 'pw', 'window', 2000, sequentialIds('po'), plan))
+    expect(p.variants[0].openings[0]).toMatchObject({ id: 'po1', wallId: 'pw', offset: 1400 })
+  })
+
+  it('refuses walls that do not stand in the layer, and unknown plans', () => {
+    const unknown = { ok: false, error: 'unknownElement' }
+    const demolished = withPlan(withWall(), { demolishedBaseWallIds: ['w1'] })
+    expect(addOpening(demolished, 'w1', 'door', 2000, sequentialIds(), plan)).toEqual(unknown)
+    const planned = withPlan(withWall(), { walls: [planWall] })
+    expect(addOpening(planned, 'pw', 'door', 2000, sequentialIds())).toEqual(unknown)
+    expect(
+      addOpening(withWall(), 'w1', 'door', 2000, sequentialIds(), variantLayer('nope')),
+    ).toEqual(unknown)
+  })
+
+  it('checks overlaps against standing base openings but not demolished ones', () => {
+    // o1 occupies 1550–2450; the new door would occupy 1850–2750.
+    expect(addOpening(withDoor(1550), 'w1', 'door', 2300, sequentialIds(), plan)).toEqual({
+      ok: false,
+      error: 'openingOverlaps',
+    })
+    const demolished = withPlan(withDoor(1550), { demolishedBaseOpeningIds: ['o1'] })
+    expect(addOpening(demolished, 'w1', 'door', 2300, sequentialIds('po'), plan).ok).toBe(true)
+  })
+
+  it("moves only the plan's own openings", () => {
+    const p0 = withPlan(withDoor(0), { openings: [makeOpening('po', 'w1', { offset: 3000 })] })
+    const moved = unwrap(moveOpening(p0, 'po', 2000, plan))
+    expect(moved.variants[0].openings[0].offset).toBe(1550)
+    expect(moved.base.openings[0].offset).toBe(0)
+    const unknown = { ok: false, error: 'unknownElement' }
+    expect(moveOpening(p0, 'o1', 2000, plan)).toEqual(unknown)
+    expect(moveOpening(p0, 'po', 2000)).toEqual(unknown)
+    // Centred on 500, po would occupy 50–950 and overlap o1 (0–900).
+    expect(moveOpening(p0, 'po', 500, plan)).toEqual({ ok: false, error: 'openingOverlaps' })
+  })
+
+  it("updates only the plan's own openings", () => {
+    const p0 = withPlan(withDoor(0), { openings: [makeOpening('po', 'w1', { offset: 3000 })] })
+    const p = unwrap(updateOpenings(p0, ['o1', 'po'], { swing: 'right' }, plan))
+    expect(p.base.openings[0].swing).toBe('left')
+    expect(p.variants[0].openings[0].swing).toBe('right')
+  })
+
+  it('checks updated widths against standing base openings', () => {
+    // po occupies 1000–1900; 1200 wide it would reach 2200 and overlap o1 (2000–2900).
+    const p0 = withPlan(withDoor(2000), { openings: [makeOpening('po', 'w1', { offset: 1000 })] })
+    expect(updateOpenings(p0, ['po'], { width: 1200 }, plan)).toEqual({
+      ok: false,
+      error: 'openingOverlaps',
+    })
+    const demolished = withPlan(p0, { demolishedBaseOpeningIds: ['o1'] })
+    const p = unwrap(updateOpenings(demolished, ['po'], { width: 1200 }, plan))
+    expect(p.variants[0].openings[0]).toMatchObject({ width: 1200, offset: 1000 })
+  })
+
+  it('hit-tests only the openings that stand in the plan', () => {
+    const p0 = withPlan(
+      makeProject({
+        walls: [wall],
+        openings: [
+          makeOpening('o1', 'w1', { offset: 0 }),
+          makeOpening('o2', 'w1', { offset: 3000 }),
+        ],
+      }),
+      {
+        demolishedBaseOpeningIds: ['o2'],
+        walls: [planWall],
+        openings: [makeOpening('po', 'pw', { offset: 1550 })],
+      },
+    )
+    expect(hitTestOpening(p0, { x: 400, y: 0 }, 10, plan)?.id).toBe('o1')
+    expect(hitTestOpening(p0, { x: 3400, y: 0 }, 10, plan)).toBe(null)
+    expect(hitTestOpening(p0, { x: 2000, y: 3000 }, 10, plan)?.id).toBe('po')
+    expect(hitTestOpening(p0, { x: 3400, y: 0 }, 10)?.id).toBe('o2')
+    expect(hitTestOpening(p0, { x: 2000, y: 3000 }, 10)).toBe(null)
+  })
+
+  it('clamps plan openings on base walls and on plan walls', () => {
+    const p0 = withPlan(makeProject({ walls: [makeWall('w1', [0, 0], [2000, 0])] }), {
+      walls: [makeWall('pw', [0, 3000], [1000, 3000])],
+      openings: [
+        makeOpening('po1', 'w1', { offset: 1500 }),
+        makeOpening('po2', 'pw', { offset: 500 }),
+      ],
+    })
+    expect(clampOpeningOffsets(p0).variants[0].openings.map((o) => o.offset)).toEqual([1100, 100])
+  })
+
+  it('returns the same project when no plan opening needs clamping', () => {
+    const p0 = withPlan(withDoor(0), { openings: [makeOpening('po', 'w1', { offset: 2000 })] })
+    expect(clampOpeningOffsets(p0)).toBe(p0)
   })
 })
