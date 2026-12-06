@@ -34,7 +34,10 @@ import { HIT_TOLERANCE_PX, pxToModel, type Tool, type ToolContext } from './type
 const ROTATE_HANDLE_PX = 24
 /** The turning handle turns in steps of this many degrees unless Alt is held. */
 const ROTATE_STEP_DEG = 15
-/** A press on furniture becomes a drag once the pointer has moved this far on screen. */
+/**
+ * A press on furniture or on one of its handles becomes a drag once the pointer has moved this far
+ * on screen.
+ */
 const DRAG_START_PX = 3
 
 type Op = (project: Project) => ModelResult
@@ -66,12 +69,13 @@ type SelectState =
       from: Point
       op: Op | null
     }
-  | { mode: 'turnFurniture'; variantId: string; item: FurnitureItem; op: Op | null }
+  | { mode: 'turnFurniture'; variantId: string; item: FurnitureItem; from: Point; op: Op | null }
   | {
       mode: 'resizeFurniture'
       variantId: string
       item: FurnitureItem
       side: BoxSide
+      from: Point
       op: Op | null
     }
   /** Sliding a dividing wall (decision 16); `shift` is along `range.normal`. */
@@ -163,12 +167,19 @@ export function createSelectTool(): Tool {
       if (handled && variantId) {
         const box = furnitureBox(handled)
         if (distance(e.point, rotateHandleAt(handled, ctx.zoom)) <= tolerance * 1.5) {
-          state = { mode: 'turnFurniture', variantId, item: handled, op: null }
+          state = { mode: 'turnFurniture', variantId, item: handled, from: e.point, op: null }
           return
         }
         const side = BOX_SIDES.find((s) => distance(e.point, sideHandle(box, s)) <= tolerance * 1.5)
         if (side) {
-          state = { mode: 'resizeFurniture', variantId, item: handled, side, op: null }
+          state = {
+            mode: 'resizeFurniture',
+            variantId,
+            item: handled,
+            side,
+            from: e.point,
+            op: null,
+          }
           return
         }
       }
@@ -275,6 +286,7 @@ export function createSelectTool(): Tool {
         state = { ...s, op }
         ctx.preview(op)
       } else if (s.mode === 'turnFurniture') {
+        if (!s.op && distance(e.point, s.from) <= pxToModel(DRAG_START_PX, ctx.zoom)) return
         const { variantId, item } = s
         const free = rotationToward(furnitureBox(item), e.point)
         const rotationDeg = e.altKey ? free : Math.round(free / ROTATE_STEP_DEG) * ROTATE_STEP_DEG
@@ -282,8 +294,12 @@ export function createSelectTool(): Tool {
         state = { ...s, op }
         ctx.preview(op)
       } else if (s.mode === 'resizeFurniture') {
+        if (!s.op && distance(e.point, s.from) <= pxToModel(DRAG_START_PX, ctx.zoom)) return
         const { variantId, item } = s
-        const size = resizeToward(furnitureBox(item), s.side, e.point, MIN_FURNITURE_SIZE)
+        const box = furnitureBox(item)
+        // The side moves as far as the pointer has, wherever on the handle the press landed.
+        const to = add(sideHandle(box, s.side), sub(e.point, s.from))
+        const size = resizeToward(box, s.side, to, MIN_FURNITURE_SIZE)
         const op: Op = (p) =>
           updateFurniture(p, variantId, [item.id], {
             position: size.center,

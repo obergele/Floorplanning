@@ -334,6 +334,30 @@ describe('select tool with furniture', () => {
     expect(tool.hint(ctx)).toEqual({ key: 'hints.furnitureSelected' })
   })
 
+  it('leaves an item as it is after a click with a little jitter on a handle', () => {
+    const { ctx, state, tool } = furnished()
+    click(tool, ctx, at(3000, 3000))
+    const before = state.project
+    // The right side handle is at (3450, 3000), the turning handle at (3000, 4024).
+    drag(tool, ctx, at(3451, 3000), at(3452, 3001))
+    expect(state.project).toBe(before)
+    drag(tool, ctx, at(3001, 4024), at(3002, 4025))
+    expect(state.project).toBe(before)
+    expect(state.preview).toBe(null)
+    expect(state.selection).toEqual(['f1'])
+  })
+
+  it('resizes by the distance dragged, wherever on the handle the press lands', () => {
+    const { ctx, state, tool } = furnished()
+    click(tool, ctx, at(3000, 3000))
+    drag(tool, ctx, at(3455, 3004), at(3655, 3104))
+    expect(item(state, 'f1')).toMatchObject({
+      position: { x: 3100, y: 3000 },
+      width: 1100,
+      depth: 2000,
+    })
+  })
+
   it('does not resize below 100 mm', () => {
     const { ctx, state, tool } = furnished()
     click(tool, ctx, at(3000, 3000))

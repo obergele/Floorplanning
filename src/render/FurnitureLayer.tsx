@@ -39,8 +39,11 @@ export type FurnitureLook = Pick<
   'catalogId' | 'position' | 'rotationDeg' | 'width' | 'depth' | 'label'
 >
 
-/** An item's symbol, turned and placed in the plan, with its label kept upright at the centre. */
-export function FurnitureSymbol({
+/**
+ * An item's symbol, turned and placed in the plan, with its label kept upright at the centre.
+ * Memoised: while one item is dragged, the others keep their identity and are not drawn again.
+ */
+export const FurnitureSymbol = memo(function FurnitureSymbol({
   item,
   className,
   testId,
@@ -80,7 +83,7 @@ export function FurnitureSymbol({
       )}
     </g>
   )
-}
+})
 
 /**
  * The plan's furniture. Memoised on the item list and the selection, which keep their identity
