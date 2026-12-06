@@ -67,5 +67,7 @@ export type Dialog =
   | { kind: 'calibrate'; p1: Point; p2: Point }
   | { kind: 'newVariant' }
   | { kind: 'export' }
+  /** Confirms a save to a file; `downloaded` when the browser downloaded it instead. */
+  | { kind: 'saved'; name: string; downloaded: boolean }
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'

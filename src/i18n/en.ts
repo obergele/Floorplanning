@@ -41,6 +41,12 @@ export const en = {
     failed: 'Your work is not being saved in this browser.',
     download: 'Save a project file',
   },
+  savedFile: {
+    title: 'File saved',
+    toFile: 'The project was saved to {{name}}.',
+    downloaded: 'The project was saved to your downloads as {{name}}.',
+    ok: 'OK',
+  },
   tools: {
     label: 'Tools',
     select: 'Select',
@@ -167,8 +173,6 @@ export const en = {
     loadBearingDemolished:
       'This is a load-bearing wall. Check with a structural engineer before removing it.',
     entranceAdded: 'Entrance added to {{name}}.',
-    savedToFile: 'Saved to {{name}}.',
-    downloadedFile: 'Saved {{name}} to your downloads.',
   },
   errors: {
     zeroLengthWall: 'A wall needs two different points.',

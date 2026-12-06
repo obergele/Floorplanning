@@ -54,22 +54,31 @@ describe('TopBar', () => {
     await waitFor(() => expect(picker).toHaveBeenCalledTimes(2))
   })
 
-  it('confirms every save, naming the file, also when it writes to the same file again', async () => {
+  it('confirms every save in a dialog, also when it writes to the same file again', async () => {
     const picker = vi.fn<() => Promise<FileHandleLike>>().mockResolvedValue(handle({ fail: false }))
     Object.assign(window, { showSaveFilePicker: picker })
     render(<TopBar {...storage} />)
-    const saved = {
-      key: 'messages.savedToFile',
-      params: { name: 'Saved plan.floorplan' },
-      tone: 'info',
-    }
+    const saved = { kind: 'saved', name: 'Saved plan.floorplan', downloaded: false }
 
     fireEvent.click(screen.getByRole('button', { name: 'Save file' }))
-    await waitFor(() => expect(useEditor.getState().message).toEqual(saved))
-    act(() => useEditor.getState().showMessage(null))
+    await waitFor(() => expect(useEditor.getState().dialog).toEqual(saved))
+    act(() => useEditor.getState().setDialog(null))
     fireEvent.click(screen.getByRole('button', { name: 'Save file' }))
-    await waitFor(() => expect(useEditor.getState().message).toEqual(saved))
+    await waitFor(() => expect(useEditor.getState().dialog).toEqual(saved))
     expect(picker).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows no dialog when the save dialog is cancelled', async () => {
+    const picker = vi.fn(async () => {
+      throw new DOMException('Cancelled', 'AbortError')
+    })
+    Object.assign(window, { showSaveFilePicker: picker })
+    render(<TopBar {...storage} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Save file' }))
+    await waitFor(() => expect(picker).toHaveBeenCalledTimes(1))
+    await act(async () => {})
+    expect(useEditor.getState().dialog).toBe(null)
+    expect(useEditor.getState().message).toBe(null)
   })
 
   it('says that a downloaded copy went to the downloads', async () => {
@@ -78,10 +87,10 @@ describe('TopBar', () => {
     render(<TopBar {...storage} />)
     fireEvent.click(screen.getByRole('button', { name: 'Save file' }))
     await waitFor(() =>
-      expect(useEditor.getState().message).toEqual({
-        key: 'messages.downloadedFile',
-        params: { name: 'Test plan.floorplan' },
-        tone: 'info',
+      expect(useEditor.getState().dialog).toEqual({
+        kind: 'saved',
+        name: 'Test plan.floorplan',
+        downloaded: true,
       }),
     )
     expect(click).toHaveBeenCalledTimes(1)

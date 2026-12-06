@@ -44,6 +44,12 @@ export const fi: Messages = {
     failed: 'Työtäsi ei tallenneta tähän selaimeen.',
     download: 'Tallenna projektitiedosto',
   },
+  savedFile: {
+    title: 'Tiedosto tallennettu',
+    toFile: 'Projekti tallennettiin tiedostoon {{name}}.',
+    downloaded: 'Projekti tallennettiin latauksiin nimellä {{name}}.',
+    ok: 'OK',
+  },
   tools: {
     label: 'Työkalut',
     select: 'Valitse',
@@ -173,8 +179,6 @@ export const fi: Messages = {
     loadBearingDemolished:
       'Tämä on kantava seinä. Varmista rakennesuunnittelijalta ennen sen purkamista.',
     entranceAdded: 'Sisäänkäynti lisätty asunnolle {{name}}.',
-    savedToFile: 'Tallennettu tiedostoon {{name}}.',
-    downloadedFile: 'Tiedosto {{name}} tallennettiin latauksiin.',
   },
   errors: {
     zeroLengthWall: 'Seinä tarvitsee kaksi eri pistettä.',
