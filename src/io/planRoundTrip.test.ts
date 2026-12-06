@@ -6,7 +6,7 @@ import { addOpening } from '../model/openings'
 import { addRoom, updateRooms } from '../model/rooms'
 import { makeOpening, makeProject, makeWall, PLAN_ID, unwrap } from '../model/testing'
 import type { Point, Project } from '../model/types'
-import { addUnit, updateUnit } from '../model/units'
+import { addUnit, toggleEntrance, updateUnit } from '../model/units'
 import { addVariant, toggleDemolition } from '../model/variants'
 import { addWall } from '../model/walls'
 import { readProjectFile, writeProjectFile } from './projectFile'
@@ -53,8 +53,9 @@ function planned(): Project {
   p = unwrap(addUnit(p, PLAN_ID, 'Apartment B', ids))
   p = unwrap(updateRooms(p, PLAN_ID, ['n3'], { unitId: 'n5' }))
   p = unwrap(updateRooms(p, PLAN_ID, ['n4'], { unitId: 'n6' }))
-  p = unwrap(updateUnit(p, PLAN_ID, 'n5', { color: '#7c3aed', entranceOpeningId: 'n2' }))
-  p = unwrap(updateUnit(p, PLAN_ID, 'n6', { entranceOpeningId: 'd1' }))
+  p = unwrap(updateUnit(p, PLAN_ID, 'n5', { color: '#7c3aed' }))
+  p = unwrap(toggleEntrance(p, PLAN_ID, 'n5', 'n2'))
+  p = unwrap(toggleEntrance(p, PLAN_ID, 'n6', 'd1'))
   p = unwrap(addVariant(p, { id: 'v2', name: 'Plan A', copyFrom: PLAN_ID }, ids))
   return unwrap(addVariant(p, { id: 'v3', name: 'Plan B' }, ids))
 }
@@ -70,14 +71,14 @@ describe('saving and loading plans', () => {
       ['n3', 'n5'],
       ['n4', 'n6'],
     ])
-    expect(current.units.map((u) => [u.id, u.color, u.entranceOpeningId])).toEqual([
-      ['n5', '#7c3aed', 'n2'],
-      ['n6', '#db2777', 'd1'],
+    expect(current.units.map((u) => [u.id, u.color, u.entranceOpeningIds])).toEqual([
+      ['n5', '#7c3aed', ['n2']],
+      ['n6', '#db2777', ['d1']],
     ])
     // The copy has fresh ids whose references follow each other.
     expect(copy.openings.map((o) => o.wallId)).toEqual(copy.walls.map((w) => w.id))
     expect(copy.rooms.map((r) => r.unitId)).toEqual(copy.units.map((u) => u.id))
-    expect(copy.units.map((u) => u.entranceOpeningId)).toEqual([copy.openings[0].id, 'd1'])
+    expect(copy.units.map((u) => u.entranceOpeningIds)).toEqual([[copy.openings[0].id], ['d1']])
     expect(blank.name).toBe('Plan B')
   })
 

@@ -2,9 +2,18 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { roomArea } from '../model/areas'
+import { updateFurniture } from '../model/furniture'
 import { sequentialIds } from '../model/ids'
 import { BASE_LAYER, variantLayer } from '../model/layers'
-import { makeOpening, makeProject, makeRoom, makeWall, PLAN_ID, withPlan } from '../model/testing'
+import {
+  makeFurniture,
+  makeOpening,
+  makeProject,
+  makeRoom,
+  makeWall,
+  PLAN_ID,
+  withPlan,
+} from '../model/testing'
 import type { Variant } from '../model/types'
 import { UNIT_COLORS } from '../model/units'
 import { addVariant } from '../model/variants'
@@ -87,6 +96,26 @@ describe('PropertiesPanel in the Structure tab', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
     expect(present().base.walls.map((w) => w.id)).toEqual(['w1'])
     expect(useEditor.getState().selection).toEqual([])
+  })
+
+  it('sets the default door and window widths under the wall height', async () => {
+    render(<PropertiesPanel />)
+    const height = screen.getByLabelText('Default wall height (mm)')
+    const door = screen.getByLabelText('Default door width (mm)')
+    const windowField = screen.getByLabelText('Default window width (mm)')
+    // The widths follow the wall height in the panel.
+    expect(height.compareDocumentPosition(door) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(
+      door.compareDocumentPosition(windowField) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(door).toHaveValue('900')
+    await userEvent.clear(door)
+    await userEvent.type(door, '800{Enter}')
+    expect(present().defaultDoorWidth).toBe(800)
+    expect(windowField).toHaveValue('1200')
+    await userEvent.clear(windowField)
+    await userEvent.type(windowField, '1500{Enter}')
+    expect(present().defaultWindowWidth).toBe(1500)
   })
 })
 
@@ -346,7 +375,7 @@ describe('PropertiesPanel in a plan tab', () => {
 
   it('edits an apartment: name, colour, and entrance', async () => {
     openPlan({
-      units: [{ id: 'u1', name: 'Apartment A', color: UNIT_COLORS[0], entranceOpeningId: 'd1' }],
+      units: [{ id: 'u1', name: 'Apartment A', color: UNIT_COLORS[0], entranceOpeningIds: ['d1'] }],
     })
     useEditor.getState().setSelection(['u1'])
     render(<PropertiesPanel />)
@@ -363,27 +392,45 @@ describe('PropertiesPanel in a plan tab', () => {
     expect(unit('u1').color).toBe(UNIT_COLORS[2])
     expect(screen.getByRole('radio', { name: 'Colour 3' })).toBeChecked()
 
-    expect(screen.getByText('A door is marked as the entrance.')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Clear entrance' }))
-    expect(unit('u1').entranceOpeningId).toBeUndefined()
+    expect(screen.getByText('1 door is an entrance.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Clear entrances' }))
+    expect(unit('u1').entranceOpeningIds).toBeUndefined()
     expect(
-      screen.getByText('Not set. Use the Apartment tool and click a door.'),
+      screen.getByText('None yet. Use the Apartment tool and click doors.'),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Clear entrance' })).toBe(null)
+    expect(screen.queryByRole('button', { name: 'Clear entrances' })).toBe(null)
   })
 
   it('shows an entrance on a demolished wall as not set, and keeps the stored id', () => {
     openPlan({
-      units: [{ id: 'u1', name: 'Apartment A', color: UNIT_COLORS[0], entranceOpeningId: 'd1' }],
+      units: [{ id: 'u1', name: 'Apartment A', color: UNIT_COLORS[0], entranceOpeningIds: ['d1'] }],
       demolishedBaseWallIds: ['w1'],
     })
     useEditor.getState().setSelection(['u1'])
     render(<PropertiesPanel />)
     expect(
-      screen.getByText('Not set. Use the Apartment tool and click a door.'),
+      screen.getByText('None yet. Use the Apartment tool and click doors.'),
     ).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Clear entrance' })).toBe(null)
-    expect(unit('u1').entranceOpeningId).toBe('d1')
+    expect(screen.queryByRole('button', { name: 'Clear entrances' })).toBe(null)
+    expect(unit('u1').entranceOpeningIds).toEqual(['d1'])
+  })
+
+  it('counts the entrances that stand in the plan', () => {
+    openPlan({
+      // The plan's own door d2 on the bottom wall; d9 does not exist, so it does not count.
+      openings: [makeOpening('d2', 'w3', { offset: 1000 })],
+      units: [
+        {
+          id: 'u1',
+          name: 'Apartment A',
+          color: UNIT_COLORS[0],
+          entranceOpeningIds: ['d1', 'd2', 'd9'],
+        },
+      ],
+    })
+    useEditor.getState().setSelection(['u1'])
+    render(<PropertiesPanel />)
+    expect(screen.getByText('2 doors are entrances.')).toBeInTheDocument()
   })
 
   it('starts assigning rooms with the Apartment tool, and deletes the apartment', async () => {
@@ -420,5 +467,87 @@ describe('PropertiesPanel in a plan tab', () => {
     await userEvent.clear(height)
     await userEvent.type(height, '2800{Enter}')
     expect(plan().walls[0].height).toBe(2800)
+  })
+})
+
+describe('PropertiesPanel with furniture', () => {
+  beforeEach(() => {
+    resetEditor()
+    useEditor.getState().openProject(
+      withPlan(makeProject(), {
+        furniture: [
+          makeFurniture('f1', [1000, 1000]),
+          makeFurniture('f2', [3000, 1000], { catalogId: 'chair', width: 450, depth: 500 }),
+        ],
+      }),
+      {},
+    )
+    useEditor.getState().setLayer(variantLayer(PLAN_ID))
+  })
+
+  const furniture = () => present().variants[0].furniture
+
+  it('shows the library with the Furniture tool, and arms an item with a click', async () => {
+    useEditor.getState().setTool('furniture')
+    render(<PropertiesPanel />)
+    expect(screen.getByRole('heading', { name: 'Furniture library' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Bathroom and sauna' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Apartments' })).toBe(null)
+    const bed = screen.getByRole('button', { name: /^Double bed/ })
+    expect(bed).toHaveAccessibleName('Double bed 1,600 × 2,000 mm')
+    expect(bed).toHaveAttribute('aria-pressed', 'false')
+    expect(bed).toHaveAttribute('draggable', 'true')
+    await userEvent.click(bed)
+    expect(useEditor.getState().armedFurniture).toBe('doubleBed')
+    expect(bed).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(bed)
+    expect(useEditor.getState().armedFurniture).toBe(null)
+  })
+
+  it('shows the library and the placed item together with the Furniture tool', () => {
+    useEditor.getState().setTool('furniture')
+    useEditor.getState().setSelection(['f1'])
+    render(<PropertiesPanel />)
+    expect(screen.getByRole('heading', { name: 'Furniture library' })).toBeInTheDocument()
+    expect(screen.getByText('1 furniture item selected')).toBeInTheDocument()
+  })
+
+  it("edits the selected item's label, size, and rotation", async () => {
+    useEditor.getState().setSelection(['f1'])
+    render(<PropertiesPanel />)
+    expect(screen.getByText('1 furniture item selected')).toBeInTheDocument()
+    expect(screen.getByLabelText('Type')).toHaveTextContent('Single bed')
+    await userEvent.type(screen.getByLabelText('Label'), 'Guest bed{Enter}')
+    expect(furniture()[0].label).toBe('Guest bed')
+    const width = screen.getByLabelText('Width (mm)')
+    await userEvent.clear(width)
+    await userEvent.type(width, '1200{Enter}')
+    expect(furniture()[0].width).toBe(1200)
+    const rotation = screen.getByLabelText('Rotation (°)')
+    await userEvent.clear(rotation)
+    await userEvent.type(rotation, '45{Enter}')
+    expect(furniture()[0].rotationDeg).toBe(45)
+    await userEvent.click(screen.getByRole('button', { name: 'Turn 90°' }))
+    expect(furniture()[0].rotationDeg).toBe(135)
+  })
+
+  it('removes the label when the field is cleared', async () => {
+    useEditor.getState().apply((p) => updateFurniture(p, PLAN_ID, ['f1'], { label: 'Old' }))
+    useEditor.getState().setSelection(['f1'])
+    render(<PropertiesPanel />)
+    await userEvent.clear(screen.getByLabelText('Label'))
+    await userEvent.tab()
+    expect('label' in furniture()[0]).toBe(false)
+  })
+
+  it('shows differing values as mixed for several items, and deletes them', async () => {
+    useEditor.getState().setSelection(['f1', 'f2'])
+    render(<PropertiesPanel />)
+    expect(screen.getByText('2 furniture items selected')).toBeInTheDocument()
+    expect(screen.getByLabelText('Width (mm)')).toHaveAttribute('placeholder', 'Mixed')
+    expect(screen.queryByLabelText('Label')).toBe(null)
+    await userEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    expect(furniture()).toEqual([])
+    expect(useEditor.getState().selection).toEqual([])
   })
 })

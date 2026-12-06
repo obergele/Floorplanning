@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { sequentialIds } from '../model/ids'
 import { BASE_LAYER, variantLayer } from '../model/layers'
 import { emptyVariant } from '../model/project'
 import { fail, ok } from '../model/result'
-import { makeProject, makeWall, PLAN_ID, withPlan } from '../model/testing'
+import { makeOpening, makeProject, makeWall, PLAN_ID, unwrap, withPlan } from '../model/testing'
 import type { Unit } from '../model/types'
-import { resetEditor, selectRenderedProject, useEditor } from './editorStore'
+import { addVariant } from '../model/variants'
+import { defaultComparison, resetEditor, selectRenderedProject, useEditor } from './editorStore'
 import { BASE_TOOLS, toolsForLayer, VARIANT_TOOLS } from './types'
 
 const project = () => makeProject({ walls: [makeWall('w1', [0, 0], [1000, 0])] })
@@ -68,6 +70,32 @@ describe('editor store', () => {
     useEditor.getState().addImage('img1', blob)
     expect(useEditor.getState().images.img1).toBe(blob)
   })
+
+  it('arms a library item for the Furniture tool, and forgets it when another project opens', () => {
+    editor().openProject(project(), {})
+    editor().armFurniture('sofa')
+    expect(editor().armedFurniture).toBe('sofa')
+    editor().armFurniture(null)
+    expect(editor().armedFurniture).toBe(null)
+    editor().armFurniture('sofa')
+    editor().openProject(project(), {})
+    expect(editor().armedFurniture).toBe(null)
+  })
+
+  it('offers the Furniture tool in plans only', () => {
+    expect(VARIANT_TOOLS.at(-1)).toBe('furniture')
+    expect(BASE_TOOLS).not.toContain('furniture')
+  })
+
+  it('hides and shows demolished walls, and shows them again when another project opens', () => {
+    editor().openProject(project(), {})
+    expect(editor().demolishedVisible).toBe(true)
+    editor().setDemolishedVisible(false)
+    expect(editor().demolishedVisible).toBe(false)
+    expect(editor().history?.past).toEqual([])
+    editor().openProject(project(), {})
+    expect(editor().demolishedVisible).toBe(true)
+  })
 })
 
 describe('tabs and the active apartment', () => {
@@ -94,6 +122,7 @@ describe('tabs and the active apartment', () => {
       'demolish',
       'room',
       'apartment',
+      'furniture',
     ])
   })
 
@@ -176,5 +205,68 @@ describe('tabs and the active apartment', () => {
     editor().undo()
     expect(present()?.variants[0].units).toEqual([unit])
     expect(editor().activeUnitId).toBe(null)
+  })
+})
+
+describe('comparing plans', () => {
+  const twoPlans = () =>
+    unwrap(addVariant(project(), { id: 'plan-b', name: 'Plan B' }, sequentialIds('c')))
+
+  it('compares the open plan, or the first, with the next other plan', () => {
+    const p = twoPlans()
+    expect(defaultComparison(p, BASE_LAYER)).toEqual({ left: PLAN_ID, right: 'plan-b' })
+    expect(defaultComparison(p, variantLayer('plan-b'))).toEqual({ left: 'plan-b', right: PLAN_ID })
+    expect(defaultComparison(project(), BASE_LAYER)).toBe(null)
+  })
+
+  it('compares existing plans only, and clears the selection', () => {
+    editor().openProject(twoPlans(), {})
+    editor().setSelection(['w1'])
+    editor().setCompare({ left: PLAN_ID, right: 'nope' })
+    expect(editor().compare).toBe(null)
+    editor().setCompare({ left: PLAN_ID, right: 'plan-b' })
+    expect(editor().compare).toEqual({ left: PLAN_ID, right: 'plan-b' })
+    expect(editor().selection).toEqual([])
+    editor().setCompare(null)
+    expect(editor().compare).toBe(null)
+  })
+
+  it('ends when a compared plan goes away, or when a tab opens', () => {
+    editor().openProject(project(), {})
+    editor().apply((p) => addVariant(p, { id: 'plan-b', name: 'Plan B' }, sequentialIds('c')))
+    editor().setCompare({ left: PLAN_ID, right: 'plan-b' })
+    editor().undo()
+    expect(editor().compare).toBe(null)
+    editor().redo()
+    editor().setCompare({ left: PLAN_ID, right: 'plan-b' })
+    editor().setLayer(planLayer)
+    expect(editor().compare).toBe(null)
+  })
+
+  it('hides and shows the walls, and shows them again when another project opens', () => {
+    editor().openProject(project(), {})
+    expect(editor().wallsVisible).toBe(true)
+    editor().setWallsVisible(false)
+    expect(editor().wallsVisible).toBe(false)
+    expect(editor().history?.past).toEqual([])
+    editor().openProject(project(), {})
+    expect(editor().wallsVisible).toBe(true)
+  })
+
+  it('drops walls from the selection when the walls are hidden, keeping the rest', () => {
+    const withDoor = withPlan(
+      makeProject({
+        walls: [makeWall('w1', [0, 0], [1000, 0])],
+        openings: [makeOpening('o1', 'w1', { offset: 0 })],
+      }),
+      { walls: [makeWall('n1', [0, 500], [1000, 500])] },
+    )
+    editor().openProject(withDoor, {})
+    editor().setSelection(['w1', 'o1', 'n1'])
+    editor().setWallsVisible(false)
+    expect(editor().selection).toEqual(['o1'])
+    expect(editor().history?.past).toEqual([])
+    editor().setWallsVisible(true)
+    expect(editor().selection).toEqual(['o1'])
   })
 })

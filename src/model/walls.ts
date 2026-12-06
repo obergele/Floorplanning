@@ -11,7 +11,7 @@ import { clampOpeningOffsets } from './openings'
 import { fail, isPositiveInt, ok, type ModelResult } from './result'
 import { withoutUnit } from './rooms'
 import type { Mm, Opening, Project, Wall, WallKind } from './types'
-import { withoutEntrance } from './units'
+import { withEntrances } from './units'
 
 export interface WallSpec {
   kind: WallKind
@@ -137,11 +137,11 @@ export function deleteElements(project: Project, ids: readonly string[]): ModelR
       demolishedBaseOpeningIds: v.demolishedBaseOpeningIds.filter((id) => !removedOpenings.has(id)),
       units: v.units
         .filter((u) => !doomed.has(u.id))
-        .map((u) =>
-          u.entranceOpeningId !== undefined && removedOpenings.has(u.entranceOpeningId)
-            ? withoutEntrance(u)
-            : u,
-        ),
+        .map((u) => {
+          const ids = u.entranceOpeningIds ?? []
+          const kept = ids.filter((id) => !removedOpenings.has(id))
+          return kept.length === ids.length ? u : withEntrances(u, kept)
+        }),
       rooms: v.rooms
         .filter((r) => !doomed.has(r.id))
         .map((r) => (r.unitId !== undefined && doomed.has(r.unitId) ? withoutUnit(r) : r)),

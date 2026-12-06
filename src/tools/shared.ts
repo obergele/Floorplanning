@@ -1,11 +1,13 @@
+import { snapToWallFace, type Pose } from '../geometry/furnitureSnap'
 import { snapPoint, type SnapResult, type SnapSegment } from '../geometry/snap'
 import type { Point } from '../geometry/vec'
-import { wallPolygon } from '../geometry/wallShape'
+import { wallFaces, wallPolygon } from '../geometry/wallShape'
 import { WALL_THICKNESS } from '../model/defaults'
+import { rotateFurniture } from '../model/furniture'
 import { resolvePlan } from '../model/layers'
 import type { Wall } from '../model/types'
-import type { WallSpec } from '../model/walls'
-import { pxToModel, SNAP_TOLERANCE_PX, type ToolContext } from './types'
+import { deleteElements, type WallSpec } from '../model/walls'
+import { pxToModel, SNAP_TOLERANCE_PX, type ToolContext, type ToolKey } from './types'
 
 export interface SnapRequest {
   anchor?: Point
@@ -61,6 +63,29 @@ export function variantIdOf(ctx: ToolContext): string | null {
   return ctx.layer.kind === 'variant' ? ctx.layer.variantId : null
 }
 
+/**
+ * The keys that edit the selection, in the Select tool and in the Furniture tool while nothing is
+ * armed: R turns the selected furniture a quarter turn, and Delete or Backspace deletes the
+ * selection. False when the key is not one of these or has nothing to act on.
+ */
+export function selectionKeyDown(e: ToolKey, ctx: ToolContext): boolean {
+  if (e.key === 'r' || e.key === 'R') {
+    const variantId = variantIdOf(ctx)
+    const ids = resolvePlan(ctx.project, ctx.layer)
+      .furniture.filter((f) => ctx.selection.includes(f.id))
+      .map((f) => f.id)
+    if (!variantId || ids.length === 0) return false
+    ctx.apply((p) => rotateFurniture(p, variantId, ids, 90))
+    return true
+  }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && ctx.selection.length > 0) {
+    const ids = [...ctx.selection]
+    if (ctx.apply((p) => deleteElements(p, ids))) ctx.setSelection([])
+    return true
+  }
+  return false
+}
+
 /** New walls use the wall type chosen in the toolbar and the project's default height. */
 export function wallSpecFor(ctx: ToolContext): WallSpec {
   return {
@@ -68,4 +93,24 @@ export function wallSpecFor(ctx: ToolContext): WallSpec {
     thickness: WALL_THICKNESS[ctx.wallKind],
     height: ctx.project.defaultWallHeight,
   }
+}
+
+/**
+ * Where an item put down at `point` ends up: flush against a nearby wall face of the active tab
+ * with its back to the wall (decision 5), or, away from walls or with Alt held, at the point with
+ * `rotationDeg`.
+ */
+export function furniturePose(
+  ctx: ToolContext,
+  point: Point,
+  rotationDeg: number,
+  depth: number,
+  altKey: boolean,
+): Pose {
+  if (!altKey) {
+    const faces = wallFaces(resolvePlan(ctx.project, ctx.layer).walls)
+    const snapped = snapToWallFace(point, depth, faces, pxToModel(SNAP_TOLERANCE_PX, ctx.zoom))
+    if (snapped) return snapped
+  }
+  return { center: point, rotationDeg }
 }

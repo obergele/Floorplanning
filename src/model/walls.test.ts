@@ -27,7 +27,7 @@ const withVariantContent = (p: Project): Project => ({
       walls: [makeWall('vw', [0, 2000], [1000, 2000])],
       demolishedBaseWallIds: ['w1'],
       demolishedBaseOpeningIds: ['o1'],
-      units: [{ id: 'u1', name: 'A', color: '#ff0000', entranceOpeningId: 'o1' }],
+      units: [{ id: 'u1', name: 'A', color: '#ff0000', entranceOpeningIds: ['o1'] }],
     },
   ],
 })

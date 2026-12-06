@@ -46,3 +46,14 @@ export const angleOf = (p: Point): number => Math.atan2(p.y, p.x) / RAD
 
 /** Normal pointing to the left of a direction, as seen on screen. */
 export const leftNormal = (dir: Point): Point => ({ x: dir.y, y: -dir.x })
+
+/** An angle in degrees brought into [0, 360). Angles already in range are returned as they are. */
+export const normalizeDegrees = (degrees: number): number =>
+  degrees >= 0 && degrees < 360 ? degrees : ((degrees % 360) + 360) % 360
+
+/**
+ * An angle for storing: rounded to a millionth of a degree, so that angles computed with
+ * trigonometry land exactly on 0°, 90°, …, then brought into [0, 360). Never -0 or 360.
+ */
+export const roundDegrees = (degrees: number): number =>
+  normalizeDegrees(Math.round(degrees * 1e6) / 1e6) || 0

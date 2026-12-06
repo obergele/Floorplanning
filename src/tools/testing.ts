@@ -10,6 +10,7 @@ export interface TestToolState {
   messages: Message[]
   dialogs: Dialog[]
   tool: ToolId | null
+  armedFurniture: string | null
 }
 
 export interface TestContextOptions {
@@ -18,6 +19,9 @@ export interface TestContextOptions {
   /** Default: the Structure tab. */
   layer?: LayerRef
   activeUnitId?: string | null
+  armedFurniture?: string | null
+  /** Default: true. */
+  wallsVisible?: boolean
 }
 
 /** An in-memory ToolContext that behaves like the store, for tool tests. */
@@ -32,6 +36,7 @@ export function createTestContext(
     messages: [],
     dialogs: [],
     tool: null,
+    armedFurniture: options.armedFurniture ?? null,
   }
   const ctx: ToolContext = {
     get project() {
@@ -44,6 +49,10 @@ export function createTestContext(
     },
     layer: options.layer ?? BASE_LAYER,
     activeUnitId: options.activeUnitId ?? null,
+    get armedFurniture() {
+      return state.armedFurniture
+    },
+    wallsVisible: options.wallsVisible ?? true,
     apply(op) {
       const result = op(state.project)
       if (!result.ok) {
@@ -73,6 +82,9 @@ export function createTestContext(
     },
     setTool(tool) {
       state.tool = tool
+    },
+    armFurniture(catalogId) {
+      state.armedFurniture = catalogId
     },
   }
   return { ctx, state }
