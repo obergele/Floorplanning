@@ -18,7 +18,8 @@ describe('exportBounds', () => {
       }),
       { demolishedBaseWallIds: ['w2'], furniture: [makeFurniture('f1', [2000, 5000])] },
     )
-    // w1 reaches 50 mm past its joint with w2; the bed covers y 4000–6000.
+    // Demolished w2 is 100 mm thick around x = 4000, so it reaches x = 4050; the bed covers
+    // y 4000–6000.
     expect(exportBounds(project, [PLAN_ID], false, true)).toEqual({
       minX: 0,
       minY: -50,
