@@ -39,14 +39,21 @@ export function Editor({ repo, autosaver }: ProjectStorage) {
   const imageUrl = useObjectUrl(image)
   const layerKey = layer.kind === 'base' ? 'base' : `variant:${layer.variantId}`
 
+  // Tool state lives outside React; re-render after every tool event to refresh overlay and hint.
+  const [, rerender] = useReducer((n: number) => n + 1, 0)
   const ctx = useMemo(() => createStoreToolContext(), [])
   const tool = useMemo(() => createTool(toolId), [toolId])
   // Cancel a half-finished action when the tool changes, and when another tab opens, so that,
-  // for example, a wall chain started in one tab never continues in another.
-  useEffect(() => () => tool.cancel(ctx), [tool, ctx, layerKey])
+  // for example, a wall chain started in one tab never continues in another. The tab has already
+  // been drawn with the old overlay and hint by then, so draw it again.
+  useEffect(
+    () => () => {
+      tool.cancel(ctx)
+      rerender()
+    },
+    [tool, ctx, layerKey],
+  )
 
-  // Tool state lives outside React; re-render after every tool event to refresh overlay and hint.
-  const [, rerender] = useReducer((n: number) => n + 1, 0)
   const [size, setSize] = useState<Size>({ width: 0, height: 0 })
   const sizeRef = useRef(size)
   useEffect(() => {

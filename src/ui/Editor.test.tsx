@@ -2,8 +2,10 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setBackdrop } from '../model/backdrop'
+import { sequentialIds } from '../model/ids'
 import { variantLayer } from '../model/layers'
 import { makeProject, makeWall, PLAN_ID } from '../model/testing'
+import { addVariant } from '../model/variants'
 import { fitBounds, projectBounds } from '../render/viewport'
 import { resetEditor, useEditor } from '../store/editorStore'
 import { Editor } from './Editor'
@@ -188,5 +190,51 @@ describe('Editor', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Structure' }))
     expect(screen.queryAllByTestId('wall')).toEqual([])
     expect(useEditor.getState().tool).toBe('wall')
+  })
+
+  describe('switching tabs cancels the half-finished action', () => {
+    it('clears a wall chain from the screen, and the next click starts a new one', () => {
+      const { container } = render(<Editor {...storage} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Wall' }))
+      clickCanvas(100, 100)
+      pointer('pointerMove', 3100, 100)
+      expect(container.querySelector('.overlay-wall')).not.toBe(null)
+      expect(screen.getByRole('status')).toHaveTextContent('Click to place the next point')
+
+      act(() => useEditor.getState().setLayer(variantLayer(PLAN_ID)))
+      expect(container.querySelector('.overlay-wall')).toBe(null)
+      expect(container.querySelector('.overlay-label')).toBe(null)
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Click to start a wall. Hold Alt to turn off snapping.',
+      )
+
+      clickCanvas(500, 2000)
+      clickCanvas(3500, 2000)
+      const plan = useEditor.getState().history?.present.variants[0]
+      expect(plan?.walls).toHaveLength(1)
+      expect(plan?.walls[0]).toMatchObject({ a: { x: 500, y: 2000 }, b: { x: 3500, y: 2000 } })
+    })
+
+    it('clears a room outline from the screen', () => {
+      useEditor
+        .getState()
+        .apply((p) => addVariant(p, { id: 'plan-b', name: 'Plan B' }, sequentialIds('c')))
+      useEditor.getState().setLayer(variantLayer(PLAN_ID))
+      const { container } = render(<Editor {...storage} />)
+      fireEvent.click(screen.getByRole('button', { name: 'Room' }))
+      clickCanvas(100, 100) // no walls: the outline starts here
+      clickCanvas(3100, 100)
+      pointer('pointerMove', 3100, 2100)
+      act(() => useEditor.getState().showMessage(null)) // "not enclosed" would hide the hint
+      expect(container.querySelector('.overlay-room')).not.toBe(null)
+      expect(screen.getByRole('status')).toHaveTextContent("Click the room's corners.")
+
+      fireEvent.click(screen.getByRole('tab', { name: 'Plan B' }))
+      expect(useEditor.getState().tool).toBe('room')
+      expect(container.querySelector('.overlay-room')).toBe(null)
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'Click inside a space enclosed by walls to make it a room.',
+      )
+    })
   })
 })
