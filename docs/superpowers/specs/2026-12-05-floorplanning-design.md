@@ -286,6 +286,9 @@ tool they can return to.
      settings. **Apply to all walls** sets every wall in the project (base and
      all variants) to that height in one undoable step.
    - *Rectangle tool:* drag to create four walls at once.
+   - *Moving inner walls:* drag an inner wall sideways with the Select tool;
+     attached walls stretch and rooms follow (see
+     `2026-12-06-drag-inner-walls-design.md`).
    - *Door and window tools:* click a wall to place an opening, drag to slide
      it along the wall.
 4. **Create variants.** The first variant, "Current", is created with the
