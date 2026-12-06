@@ -193,6 +193,7 @@ export const en = {
     invalidRoom: 'A room needs at least three corners, and its outline must not cross itself.',
     lastVariant: 'A project needs at least one plan.',
     notADoor: 'Only a door can be an entrance.',
+    wallBlocked: 'The wall cannot move that far.',
     exportFailed: 'The file could not be made. Try again, or choose a lower resolution.',
   },
   upload: {

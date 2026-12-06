@@ -199,6 +199,7 @@ export const fi: Messages = {
     invalidRoom: 'Huoneessa on oltava vähintään kolme kulmaa, eikä sen reuna saa leikata itseään.',
     lastVariant: 'Projektissa on oltava vähintään yksi suunnitelma.',
     notADoor: 'Vain ovi voi olla sisäänkäynti.',
+    wallBlocked: 'Seinää ei voi siirtää niin pitkälle.',
     exportFailed: 'Tiedostoa ei voitu tehdä. Yritä uudelleen tai valitse pienempi tarkkuus.',
   },
   upload: {

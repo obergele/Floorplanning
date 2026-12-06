@@ -11,6 +11,7 @@ export type ModelError =
   | 'invalidRoom'
   | 'lastVariant'
   | 'notADoor'
+  | 'wallBlocked'
 
 export type ModelResult = { ok: true; project: Project } | { ok: false; error: ModelError }
 
