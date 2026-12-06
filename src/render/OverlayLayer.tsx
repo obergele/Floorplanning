@@ -2,6 +2,7 @@ import { lerp, distance } from '../geometry/vec'
 import { toPointsAttr, wallPolygon } from '../geometry/wallShape'
 import { formatLength } from '../i18n/format'
 import { useLanguage } from '../i18n/useLanguage'
+import { FurnitureSymbol } from './FurnitureLayer'
 import type { OverlayShape } from './overlay'
 
 export function OverlayLayer({ shapes, zoom }: { shapes: readonly OverlayShape[]; zoom: number }) {
@@ -90,6 +91,32 @@ export function OverlayLayer({ shapes, zoom }: { shapes: readonly OverlayShape[]
               <polygon key={i} className="overlay-room" points={toPointsAttr(shape.points)} />
             ) : (
               <polyline key={i} className="overlay-room" points={toPointsAttr(shape.points)} />
+            )
+          case 'previewFurniture':
+            return (
+              <FurnitureSymbol
+                key={i}
+                item={shape}
+                className="furniture-item furniture-item--ghost"
+              />
+            )
+          case 'rotateHandle':
+            return (
+              <g key={i}>
+                <line
+                  className="overlay-rotate-stem"
+                  x1={shape.from.x}
+                  y1={shape.from.y}
+                  x2={shape.at.x}
+                  y2={shape.at.y}
+                />
+                <circle
+                  className="overlay-rotate-handle"
+                  cx={shape.at.x}
+                  cy={shape.at.y}
+                  r={5 * px}
+                />
+              </g>
             )
           case 'dimension': {
             const mid = lerp(shape.from, shape.to, 0.5)

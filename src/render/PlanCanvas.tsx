@@ -6,10 +6,11 @@ import type { Viewport } from '../store/types'
 import { BackdropLayer } from './BackdropLayer'
 import './canvas.css'
 import { isTypingTarget } from './dom'
+import { FurnitureLayer } from './FurnitureLayer'
 import { OpeningLayer } from './OpeningLayer'
 import type { OverlayShape } from './overlay'
 import { OverlayLayer } from './OverlayLayer'
-import { RoomLayer } from './RoomLayer'
+import { RoomLabelLayer, RoomLayer } from './RoomLayer'
 import { UnitLabelLayer } from './UnitLabelLayer'
 import { screenToModel, zoomAt, type Size } from './viewport'
 import { WallLayer } from './WallLayer'
@@ -201,7 +202,8 @@ export function PlanCanvas(props: PlanCanvasProps) {
     >
       <g transform={`translate(${panX} ${panY}) scale(${zoom})`}>
         <BackdropLayer backdrop={props.project.backdrop} imageUrl={props.imageUrl} />
-        <RoomLayer rooms={plan.rooms} units={plan.units} selected={selected} zoom={zoom} />
+        <RoomLayer rooms={plan.rooms} units={plan.units} selected={selected} />
+        <FurnitureLayer items={plan.furniture} selection={props.selection} />
         <WallLayer
           walls={plan.walls}
           demolished={plan.demolishedWalls}
@@ -215,6 +217,7 @@ export function PlanCanvas(props: PlanCanvasProps) {
           selected={selected}
           entrances={entranceColors(plan.units)}
         />
+        <RoomLabelLayer rooms={plan.rooms} zoom={zoom} />
         <UnitLabelLayer variant={variant} zoom={zoom} />
         <OverlayLayer shapes={props.overlay} zoom={zoom} />
       </g>

@@ -152,3 +152,35 @@
   stroke: #ffffff;
   stroke-width: 3px;
 }
+
+/* Furniture: white with a dark outline, over the room fills and under the walls. */
+.furniture-outline {
+  fill: #ffffff;
+  stroke: #334155;
+  stroke-width: 1px;
+}
+.furniture-detail {
+  fill: none;
+  stroke: #64748b;
+  stroke-width: 1px;
+}
+.furniture-item.is-selected .furniture-outline {
+  stroke: #2563eb;
+  stroke-width: 2.5px;
+}
+.furniture-item--ghost {
+  opacity: 0.6;
+}
+.furniture-label {
+  fill: #0f172a;
+  font-family: system-ui, sans-serif;
+}
+.overlay-rotate-stem {
+  stroke: #2563eb;
+  stroke-width: 1px;
+}
+.overlay-rotate-handle {
+  fill: #ffffff;
+  stroke: #2563eb;
+  stroke-width: 1.5px;
+}

@@ -2,7 +2,15 @@ import { fireEvent, render, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { pointInPolygon } from '../geometry/polygon'
 import { BASE_LAYER, variantLayer } from '../model/layers'
-import { makeOpening, makeProject, makeRoom, makeWall, PLAN_ID, withPlan } from '../model/testing'
+import {
+  makeFurniture,
+  makeOpening,
+  makeProject,
+  makeRoom,
+  makeWall,
+  PLAN_ID,
+  withPlan,
+} from '../model/testing'
 import { PlanCanvas, type PlanCanvasProps } from './PlanCanvas'
 
 const project = makeProject({
@@ -301,5 +309,71 @@ describe('PlanCanvas', () => {
     expect(screen.getByTestId('room')).not.toHaveClass('is-selected')
     expect(screen.getByTestId('room-label')).toHaveTextContent('Hall')
     expect(screen.queryAllByTestId('unit-label')).toHaveLength(0)
+  })
+  it('draws furniture over the rooms and under the walls, keeping labels upright', () => {
+    const { container } = renderCanvas({
+      layer: planLayer,
+      selection: ['f1'],
+      project: withPlan(project, {
+        rooms: [makeRoom('r1', square, { name: 'Bedroom' })],
+        furniture: [
+          makeFurniture('f1', [2000, 1500], {
+            catalogId: 'doubleBed',
+            width: 1600,
+            depth: 2000,
+            rotationDeg: 90,
+            label: 'Guest bed',
+          }),
+          makeFurniture('f2', [500, 500], { catalogId: 'chair', width: 450, depth: 500 }),
+        ],
+      }),
+    })
+    const items = screen.getAllByTestId('furniture')
+    expect(ids(items)).toEqual(['f1', 'f2'])
+    expect(items[0]).toHaveClass('is-selected')
+    expect(items[1]).not.toHaveClass('is-selected')
+    expect(items[0].querySelector('g')).toHaveAttribute(
+      'transform',
+      'translate(2000 1500) rotate(90) translate(-800 -1000)',
+    )
+    // Outline plus two pillows and the blanket line.
+    expect(items[0].querySelectorAll('.furniture-outline')).toHaveLength(1)
+    expect(items[0].querySelectorAll('.furniture-detail')).toHaveLength(3)
+    // The label is not inside the turned group, so it stays upright.
+    expect(within(items[0]).getByText('Guest bed')).toBeInTheDocument()
+    expect(items[0].querySelector(':scope > g[transform] text')).toBe(null)
+
+    const order = [...container.querySelectorAll('[data-testid]')].map((e) =>
+      e.getAttribute('data-testid'),
+    )
+    expect(order.indexOf('room')).toBeLessThan(order.indexOf('furniture'))
+    expect(order.indexOf('furniture')).toBeLessThan(order.indexOf('wall'))
+    expect(order.indexOf('wall')).toBeLessThan(order.indexOf('room-label'))
+  })
+
+  it('draws no furniture in the Structure tab', () => {
+    renderCanvas({
+      project: withPlan(project, { furniture: [makeFurniture('f1', [2000, 1500])] }),
+    })
+    expect(screen.queryAllByTestId('furniture')).toHaveLength(0)
+  })
+
+  it('draws an item being placed and the turning handle', () => {
+    const { container } = renderCanvas({
+      overlay: [
+        {
+          kind: 'previewFurniture',
+          catalogId: 'sofa',
+          position: { x: 1000, y: 1000 },
+          rotationDeg: 0,
+          width: 2000,
+          depth: 900,
+        },
+        { kind: 'rotateHandle', from: { x: 0, y: 0 }, at: { x: 0, y: 240 } },
+      ],
+    })
+    expect(container.querySelector('.furniture-item--ghost')).not.toBe(null)
+    expect(container.querySelector('.overlay-rotate-handle')).toHaveAttribute('cy', '240')
+    expect(container.querySelector('.overlay-rotate-stem')).toHaveAttribute('y2', '240')
   })
 })
